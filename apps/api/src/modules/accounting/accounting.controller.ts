@@ -8,7 +8,6 @@ import {
 } from '@lonestone/nzoth/server'
 import { HttpCode, StreamableFile, UseGuards } from '@nestjs/common'
 import { ApiOkResponse, ApiProduces } from '@nestjs/swagger'
-import { z } from 'zod'
 import { AdminOnly, Session } from '../auth/auth.decorator'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { AuthGuard } from '../auth/auth.guard'
@@ -37,6 +36,7 @@ import { ExportsService } from './exports.service'
 import { toPeriod } from './period.util'
 import { ProfitAndLossMapper } from './profit-and-loss.mapper'
 import { ProfitAndLossService } from './profit-and-loss.service'
+import { idParamSchema } from '../../common/route-param'
 
 /** Record and list association expenses. Admins only. */
 @TypedController('admin/expenses', undefined, { tags: ['Admin Expenses'] })
@@ -71,7 +71,7 @@ export class AdminExpensesController {
   @HttpCode(200)
   async cancel(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('expenseId', z.string().uuid()) expenseId: string,
+    @TypedParam('expenseId', idParamSchema) expenseId: string,
     @TypedBody(cancelExpenseSchema) body: CancelExpenseInput,
   ): Promise<ExpenseDto> {
     const row = await this.expenses.cancel({

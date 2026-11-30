@@ -8,7 +8,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { HttpCode, UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { AdminOnly, MemberScoped, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -48,6 +47,7 @@ import {
 } from './contracts/member.contract'
 import { MembersMapper } from './members.mapper'
 import { MembersService } from './members.service'
+import { idParamSchema } from '../../common/route-param'
 
 @TypedController('admin/members', undefined, { tags: ['Admin Members'] })
 @UseGuards(AuthGuard)
@@ -70,7 +70,7 @@ export class AdminMembersController {
   }
 
   @TypedRoute.Get(':id', memberDetailSchema)
-  async detail(@TypedParam('id', z.string()) id: string): Promise<MemberDetail> {
+  async detail(@TypedParam('id', idParamSchema) id: string): Promise<MemberDetail> {
     const member = await this.membersService.getMemberDetail(id)
     const fee = await this.membersService.getFeeForMember(member.id)
     return this.membersMapper.toMemberDetail(member, fee)
@@ -93,7 +93,7 @@ export class AdminMembersController {
   @HttpCode(200)
   async decide(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(memberValidationSchema) body: MemberValidationInput,
   ): Promise<MemberDetail> {
     const member =
@@ -106,7 +106,7 @@ export class AdminMembersController {
 
   @TypedRoute.Put(':id/profile', memberDetailSchema)
   async updateProfile(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateProfileSchema) body: UpdateProfileInput,
   ): Promise<MemberDetail> {
     await this.membersService.updateMemberProfile(id, body)
@@ -116,7 +116,7 @@ export class AdminMembersController {
 
   @TypedRoute.Put(':id/fee', feeSummarySchema)
   async setFee(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(setFeeSchema) body: SetFeeInput,
   ) {
     const fee = await this.membersService.setExpectedFee(id, body)
@@ -124,7 +124,7 @@ export class AdminMembersController {
   }
 
   @TypedRoute.Get(':id/fee/payments', feePaymentsListSchema)
-  async listFeePayments(@TypedParam('id', z.string()) id: string) {
+  async listFeePayments(@TypedParam('id', idParamSchema) id: string) {
     return this.membersMapper.toFeePayments(await this.membersService.listFeePayments(id))
   }
 
@@ -132,7 +132,7 @@ export class AdminMembersController {
   @HttpCode(200)
   async recordFeePayment(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(recordFeePaymentSchema) body: RecordFeePaymentInput,
   ) {
     const fee = await this.membersService.recordFeePayment(id, body, session.user.id)
@@ -141,7 +141,7 @@ export class AdminMembersController {
 
   @TypedRoute.Put(':id/roles', memberDetailSchema)
   async setRoles(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(setMemberRolesSchema) body: SetMemberRolesInput,
   ): Promise<MemberDetail> {
     await this.membersService.setRoles(id, body.roles, body.version)
@@ -153,7 +153,7 @@ export class AdminMembersController {
   @HttpCode(200)
   async terminate(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(terminateMemberSchema) body: TerminateMemberInput,
   ): Promise<MemberDetail> {
     const member = await this.membersService.adminTerminate(id, body.reason, session.user.id)
@@ -164,7 +164,7 @@ export class AdminMembersController {
   @HttpCode(200)
   async reactivate(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(reactivateMemberSchema) body: ReactivateMemberInput,
   ): Promise<MemberDetail> {
     const member = await this.membersService.reactivate(id, body.version, session.user.id)

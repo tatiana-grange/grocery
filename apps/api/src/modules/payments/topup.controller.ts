@@ -1,6 +1,5 @@
 import { TypedBody, TypedController, TypedParam, TypedRoute } from '@lonestone/nzoth/server'
 import { HttpCode, HttpStatus, UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { MemberScoped, Public, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -13,6 +12,7 @@ import {
 } from './contracts/topup.contract'
 import { PaymentsService } from './payments.service'
 import { TopupMapper } from './topup.mapper'
+import { idParamSchema } from '../../common/route-param'
 
 /** A member topping up their own account. Never takes another member's id. */
 @TypedController('me/topups', undefined, { tags: ['Payments'] })
@@ -42,7 +42,7 @@ export class MemberTopupController {
   /** The stored state only. It never asks the provider and never credits. */
   @TypedRoute.Get(':topupId', topupSchema)
   async get(
-    @TypedParam('topupId', z.string().uuid()) topupId: string,
+    @TypedParam('topupId', idParamSchema) topupId: string,
     @Session() session: LoggedInBetterAuthSession,
   ) {
     return this.mapper.toTopup(await this.payments.getTopup(session.user.id, topupId))
@@ -52,7 +52,7 @@ export class MemberTopupController {
   @TypedRoute.Post(':topupId/verification', topupSchema)
   @HttpCode(HttpStatus.OK)
   async verify(
-    @TypedParam('topupId', z.string().uuid()) topupId: string,
+    @TypedParam('topupId', idParamSchema) topupId: string,
     @Session() session: LoggedInBetterAuthSession,
   ) {
     return this.mapper.toTopup(await this.payments.verifyTopup(session.user.id, topupId))

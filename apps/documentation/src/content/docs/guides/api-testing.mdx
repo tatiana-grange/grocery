@@ -111,10 +111,21 @@ vi.mock('../modules/email/email.service', () => ({
 
 ## One database connection per test app
 
-The HTTP test app has a pool of one database connection. Inside one test, call routes one after
-the other, never with `Promise.all`: parallel calls on that one connection fail now and then with
-`ECONNRESET`. For the same reason, the HTTP test app cannot prove a row lock; prove a lock with
-two service calls on two entity managers, as the participation service tests do.
+The HTTP test app has a pool of one database connection, so it cannot prove a row lock: two
+requests never hold two connections at once. Prove a lock with two service calls on two entity
+managers, as the participation service tests do.
+
+## Check every call a test depends on
+
+When a test calls a route to set up what it tests, it checks that call's status first. For
+example, a test of a second cancellation checks the `201` of the first one before sending the
+second. Otherwise a failed setup shows up later as a confusing failure, or lets the test pass
+for the wrong reason.
+
+## Debugging a test
+
+Vitest does not show the `console.log` of a test that passes. To look inside a passing test,
+write to a file (for example with `writeFileSync`) and read the file.
 
 ## Utils and configurations
 

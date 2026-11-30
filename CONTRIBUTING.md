@@ -36,7 +36,29 @@ Two long-lived branches carry meaning:
 - **`staging`** is the integration line. Every feature pull request lands on it — directly, or through the parent of a stack — and the `staging` deploy environment builds from it. This is where work is validated before it counts toward a release.
 - **`main`** is the release trunk. release-please, `CHANGELOG.md`, version tags, and versioned images all key off `main`. Nobody pushes to it directly and no feature pull request targets it — it only moves forward through the promotion step below.
 
-## Pull requests
+## No pull requests (since 2026-11-30)
+
+The project owner decided on 2026-11-30 that this project opens no more pull requests. A
+feature branch lands on `staging` as one squash commit made from the CLI, on the owner's word:
+
+```bash
+git switch staging && git pull --ff-only
+git merge --squash <branch>
+git commit          # the curated message: title, rationale, extra conventional paragraphs
+git push
+git branch -D <branch>
+```
+
+Wrap the body at 100 characters: the local commit check refuses longer lines, which a pull
+request description never met. The squash commit message follows the rules of "Title" and
+"Description" below, which were
+written for a pull request title and description and now apply to the commit itself. Nothing
+runs CI before the push, so run the gates of `.agents/project.md` (§F · Gate commands)
+locally first, and say in the report which ones ran. Stacked branches stay possible: squash
+the parent first, then rebase the child onto `staging`. The sections below about pull
+requests describe the earlier process; where they disagree with this one, this one wins.
+
+## Pull requests (earlier process)
 
 Every feature pull request targets `staging` — or its parent feature branch when it is stacked (see Branches), which reaches `staging` all the same. This repository squash-merges them, and GitHub is configured so the squash commit is always **the pull request title plus the pull request description**. The GitHub button, `gh`, and auto-merge all produce that same commit, so there is nothing to compose at merge time. Each merged pull request is one curated conventional commit on `staging`.
 

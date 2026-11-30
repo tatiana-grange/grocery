@@ -8,7 +8,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { HttpCode, Query, UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { AdminOnly, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -69,6 +68,7 @@ import {
   type UpdateSupplierInput,
   updateSupplierSchema,
 } from './contracts/supplier.contract'
+import { idParamSchema } from '../../common/route-param'
 
 const isTrue = (value?: string): boolean => value === 'true' || value === '1'
 
@@ -95,7 +95,7 @@ export class AdminSuppliersController {
   }
 
   @TypedRoute.Get(':id', supplierSchema)
-  async get(@TypedParam('id', z.string()) id: string) {
+  async get(@TypedParam('id', idParamSchema) id: string) {
     const supplier = await this.catalog.getSupplier(id)
     const counts = await this.catalog.productCountForSuppliers([supplier.id])
     return this.mapper.toSupplier(supplier, counts.get(supplier.id) ?? 0)
@@ -109,7 +109,7 @@ export class AdminSuppliersController {
 
   @TypedRoute.Put(':id', supplierSchema)
   async update(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateSupplierSchema) body: UpdateSupplierInput,
   ) {
     const supplier = await this.catalog.updateSupplier(id, body)
@@ -119,7 +119,7 @@ export class AdminSuppliersController {
 
   @TypedRoute.Post(':id/archive', supplierSchema)
   @HttpCode(200)
-  async archive(@TypedParam('id', z.string()) id: string, @Query('cascade') cascade?: string) {
+  async archive(@TypedParam('id', idParamSchema) id: string, @Query('cascade') cascade?: string) {
     const supplier = await this.catalog.archiveSupplier(id, isTrue(cascade))
     const counts = await this.catalog.productCountForSuppliers([supplier.id])
     return this.mapper.toSupplier(supplier, counts.get(supplier.id) ?? 0)
@@ -127,7 +127,7 @@ export class AdminSuppliersController {
 
   @TypedRoute.Post(':id/unarchive', supplierSchema)
   @HttpCode(200)
-  async unarchive(@TypedParam('id', z.string()) id: string) {
+  async unarchive(@TypedParam('id', idParamSchema) id: string) {
     const supplier = await this.catalog.unarchiveSupplier(id)
     const counts = await this.catalog.productCountForSuppliers([supplier.id])
     return this.mapper.toSupplier(supplier, counts.get(supplier.id) ?? 0)
@@ -151,7 +151,7 @@ export class AdminReferentsController {
   }
 
   @TypedRoute.Get(':id', referentSchema)
-  async get(@TypedParam('id', z.string()) id: string) {
+  async get(@TypedParam('id', idParamSchema) id: string) {
     const referent = await this.catalog.getReferent(id)
     const counts = await this.catalog.supplierCountForReferents([referent.id])
     return this.mapper.toReferent(referent, counts.get(referent.id) ?? 0)
@@ -165,7 +165,7 @@ export class AdminReferentsController {
 
   @TypedRoute.Put(':id', referentSchema)
   async update(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateReferentSchema) body: UpdateReferentInput,
   ) {
     const referent = await this.catalog.updateReferent(id, body)
@@ -175,7 +175,7 @@ export class AdminReferentsController {
 
   @TypedRoute.Delete(':id')
   @HttpCode(204)
-  async delete(@TypedParam('id', z.string()) id: string) {
+  async delete(@TypedParam('id', idParamSchema) id: string) {
     await this.catalog.deleteReferent(id)
   }
 }
@@ -208,7 +208,7 @@ export class AdminCategoriesController {
 
   @TypedRoute.Put(':id', categorySchema)
   async update(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateCategorySchema) body: UpdateCategoryInput,
   ) {
     const category = await this.catalog.updateCategory(id, body)
@@ -218,14 +218,14 @@ export class AdminCategoriesController {
 
   @TypedRoute.Post(':id/archive', categorySchema)
   @HttpCode(200)
-  async archive(@TypedParam('id', z.string()) id: string) {
+  async archive(@TypedParam('id', idParamSchema) id: string) {
     const category = await this.catalog.archiveCategory(id)
     return this.mapper.toCategory(category, 0)
   }
 
   @TypedRoute.Post(':id/unarchive', categorySchema)
   @HttpCode(200)
-  async unarchive(@TypedParam('id', z.string()) id: string) {
+  async unarchive(@TypedParam('id', idParamSchema) id: string) {
     const category = await this.catalog.unarchiveCategory(id)
     const counts = await this.catalog.productCountFor([category.id])
     return this.mapper.toCategory(category, counts.get(category.id) ?? 0)
@@ -260,7 +260,7 @@ export class AdminProducerCategoriesController {
 
   @TypedRoute.Put(':id', producerCategorySchema)
   async update(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateProducerCategorySchema) body: UpdateProducerCategoryInput,
   ) {
     const category = await this.catalog.updateProducerCategory(id, body)
@@ -270,14 +270,14 @@ export class AdminProducerCategoriesController {
 
   @TypedRoute.Post(':id/archive', producerCategorySchema)
   @HttpCode(200)
-  async archive(@TypedParam('id', z.string()) id: string) {
+  async archive(@TypedParam('id', idParamSchema) id: string) {
     const category = await this.catalog.archiveProducerCategory(id)
     return this.mapper.toProducerCategory(category, 0)
   }
 
   @TypedRoute.Post(':id/unarchive', producerCategorySchema)
   @HttpCode(200)
-  async unarchive(@TypedParam('id', z.string()) id: string) {
+  async unarchive(@TypedParam('id', idParamSchema) id: string) {
     const category = await this.catalog.unarchiveProducerCategory(id)
     const counts = await this.catalog.supplierCountForProducerCategories([category.id])
     return this.mapper.toProducerCategory(category, counts.get(category.id) ?? 0)
@@ -307,7 +307,7 @@ export class AdminProductsController {
   }
 
   @TypedRoute.Get(':id', productDetailSchema)
-  async get(@TypedParam('id', z.string()) id: string) {
+  async get(@TypedParam('id', idParamSchema) id: string) {
     const product = await this.catalog.getProductDetail(id)
     return this.mapper.toProductDetail(product)
   }
@@ -323,7 +323,7 @@ export class AdminProductsController {
 
   @TypedRoute.Put(':id', productDetailSchema)
   async update(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(updateProductSchema) body: UpdateProductInput,
   ) {
     await this.catalog.updateProduct(id, body)
@@ -334,7 +334,7 @@ export class AdminProductsController {
   @HttpCode(200)
   async setPrice(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(setProductPriceSchema) body: SetProductPriceInput,
   ) {
     await this.catalog.setProductPrice(id, body, session.user.id)
@@ -343,14 +343,14 @@ export class AdminProductsController {
 
   @TypedRoute.Post(':id/archive', productSchema)
   @HttpCode(200)
-  async archive(@TypedParam('id', z.string()) id: string) {
+  async archive(@TypedParam('id', idParamSchema) id: string) {
     const product = await this.catalog.archiveProduct(id)
     return this.mapper.toProduct(await this.catalog.getProductDetail(product.id))
   }
 
   @TypedRoute.Post(':id/unarchive', productSchema)
   @HttpCode(200)
-  async unarchive(@TypedParam('id', z.string()) id: string) {
+  async unarchive(@TypedParam('id', idParamSchema) id: string) {
     const product = await this.catalog.unarchiveProduct(id)
     return this.mapper.toProduct(await this.catalog.getProductDetail(product.id))
   }

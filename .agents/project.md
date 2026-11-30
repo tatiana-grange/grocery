@@ -173,5 +173,6 @@ handed to the agent here waits for the human's explicit word on that very
 action — never inferred from a "go" given on another subject. A glue
 without this section means the default. -->
 
-- **Merge:** ask the human
+- **Merge:** ask the human. No pull requests since 2026-11-30: on the human's word, squash
+  the branch into `staging` from the CLI and push (`CONTRIBUTING.md`, "No pull requests").
 - **Publish:** ask the human

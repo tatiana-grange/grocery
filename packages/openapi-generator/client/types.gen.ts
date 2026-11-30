@@ -2260,6 +2260,13 @@ export type PaginationQuerySchema = {
 };
 
 /**
+ * Id
+ *
+ * The UUID of the resource
+ */
+export type Id = string;
+
+/**
  * ExportName
  *
  * Which CSV export to download.
@@ -2496,6 +2503,11 @@ export type AdminMembersControllerCreateResponse = AdminMembersControllerCreateR
 export type AdminMembersControllerDetailData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2526,6 +2538,11 @@ export type AdminMembersControllerDecideData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2557,6 +2574,11 @@ export type AdminMembersControllerUpdateProfileData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2583,6 +2605,11 @@ export type AdminMembersControllerSetFeeData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2601,6 +2628,11 @@ export type AdminMembersControllerSetFeeResponse = AdminMembersControllerSetFeeR
 export type AdminMembersControllerListFeePaymentsData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2640,6 +2672,11 @@ export type AdminMembersControllerRecordFeePaymentData = {
         note?: string | null;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2666,6 +2703,11 @@ export type AdminMembersControllerSetRolesData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2692,6 +2734,11 @@ export type AdminMembersControllerTerminateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2717,6 +2764,11 @@ export type AdminMembersControllerReactivateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2919,6 +2971,11 @@ export type AdminSuppliersControllerCreateResponse = AdminSuppliersControllerCre
 export type AdminSuppliersControllerGetData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2967,6 +3024,11 @@ export type AdminSuppliersControllerUpdateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -2985,6 +3047,11 @@ export type AdminSuppliersControllerUpdateResponse = AdminSuppliersControllerUpd
 export type AdminSuppliersControllerArchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query: {
@@ -3005,6 +3072,11 @@ export type AdminSuppliersControllerArchiveResponse = AdminSuppliersControllerAr
 export type AdminSuppliersControllerUnarchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3066,6 +3138,11 @@ export type AdminReferentsControllerCreateResponse = AdminReferentsControllerCre
 export type AdminReferentsControllerDeleteData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3081,6 +3158,11 @@ export type AdminReferentsControllerDeleteResponse = AdminReferentsControllerDel
 export type AdminReferentsControllerGetData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3111,6 +3193,11 @@ export type AdminReferentsControllerUpdateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3180,6 +3267,11 @@ export type AdminCategoriesControllerUpdateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3198,6 +3290,11 @@ export type AdminCategoriesControllerUpdateResponse = AdminCategoriesControllerU
 export type AdminCategoriesControllerArchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3216,6 +3313,11 @@ export type AdminCategoriesControllerArchiveResponse = AdminCategoriesController
 export type AdminCategoriesControllerUnarchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3283,6 +3385,11 @@ export type AdminProducerCategoriesControllerUpdateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3301,6 +3408,11 @@ export type AdminProducerCategoriesControllerUpdateResponse = AdminProducerCateg
 export type AdminProducerCategoriesControllerArchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3319,6 +3431,11 @@ export type AdminProducerCategoriesControllerArchiveResponse = AdminProducerCate
 export type AdminProducerCategoriesControllerUnarchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3419,6 +3536,11 @@ export type AdminProductsControllerCreateResponse = AdminProductsControllerCreat
 export type AdminProductsControllerGetData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3467,6 +3589,11 @@ export type AdminProductsControllerUpdateData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3493,6 +3620,11 @@ export type AdminProductsControllerSetPriceData = {
         effectiveFrom?: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3511,6 +3643,11 @@ export type AdminProductsControllerSetPriceResponse = AdminProductsControllerSet
 export type AdminProductsControllerArchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3529,6 +3666,11 @@ export type AdminProductsControllerArchiveResponse = AdminProductsControllerArch
 export type AdminProductsControllerUnarchiveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3598,6 +3740,11 @@ export type ShopCatalogControllerListProductsResponse = ShopCatalogControllerLis
 export type ShopCatalogControllerGetProductData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -3647,6 +3794,11 @@ export type InventoryControllerListResponse = InventoryControllerListResponses[k
 export type InventoryControllerDetailData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         productId: string;
     };
     query?: never;
@@ -3711,6 +3863,11 @@ export type CartControllerAddLineResponse = CartControllerAddLineResponses[keyof
 export type CartControllerRemoveLineData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         lineId: string;
     };
     query?: never;
@@ -3736,6 +3893,11 @@ export type CartControllerUpdateLineData = {
         quantity: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         lineId: string;
     };
     query?: never;
@@ -3770,6 +3932,11 @@ export type CartControllerCheckoutResponse = CartControllerCheckoutResponses[key
 export type StaffWalletControllerGetWalletData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query: {
@@ -3811,6 +3978,11 @@ export type StaffWalletControllerRecordPaymentData = {
         note?: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query: {
@@ -3845,7 +4017,17 @@ export type StaffWalletControllerCorrectPaymentData = {
         reason: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         entryId: string;
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query: {
@@ -3887,6 +4069,11 @@ export type StaffWalletControllerRecordRefundData = {
         reason: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query: {
@@ -3939,6 +4126,11 @@ export type MemberWalletControllerGetOwnWalletResponse = MemberWalletControllerG
 export type AdminSupplierPurchasingControllerAggregateData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         supplierId: string;
     };
     query?: never;
@@ -3988,6 +4180,11 @@ export type AdminPurchasingControllerListResponse = AdminPurchasingControllerLis
 export type AdminPurchasingControllerGetData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -4006,6 +4203,11 @@ export type AdminPurchasingControllerGetResponse = AdminPurchasingControllerGetR
 export type AdminPurchasingControllerExportData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -4031,6 +4233,11 @@ export type AdminPurchasingControllerSendData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -4056,6 +4263,11 @@ export type AdminPurchasingControllerCloseData = {
         version: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -4085,6 +4297,11 @@ export type AdminPurchasingControllerRecordReceptionData = {
         }>;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         id: string;
     };
     query?: never;
@@ -4142,6 +4359,11 @@ export type MemberTopupControllerStartResponse = MemberTopupControllerStartRespo
 export type MemberTopupControllerGetData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         topupId: string;
     };
     query?: never;
@@ -4160,6 +4382,11 @@ export type MemberTopupControllerGetResponse = MemberTopupControllerGetResponses
 export type MemberTopupControllerVerifyData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         topupId: string;
     };
     query?: never;
@@ -4225,6 +4452,11 @@ export type DistributionControllerSearchMembersResponse = DistributionController
 export type DistributionControllerMemberScreenData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query?: never;
@@ -4255,6 +4487,11 @@ export type DistributionControllerRecordHandoverData = {
         note?: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         orderId: string;
     };
     query?: never;
@@ -4315,6 +4552,11 @@ export type DistributionControllerCreateExpressOrderData = {
         note?: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
     };
     query?: never;
@@ -4364,6 +4606,11 @@ export type DistributionControllerListWaitingResponse = DistributionControllerLi
 export type DistributionControllerGetHandoverData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         handoverId: string;
     };
     query?: never;
@@ -4389,6 +4636,11 @@ export type DistributionControllerReverseHandoverData = {
         note: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         handoverId: string;
     };
     query?: never;
@@ -4464,6 +4716,11 @@ export type AdminSlotsControllerCreateResponse = AdminSlotsControllerCreateRespo
 export type AdminSlotsControllerRemoveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4479,6 +4736,11 @@ export type AdminSlotsControllerRemoveResponse = AdminSlotsControllerRemoveRespo
 export type AdminSlotsControllerDetailData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4507,6 +4769,11 @@ export type AdminSlotsControllerUpdateData = {
         places: number;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4525,6 +4792,11 @@ export type AdminSlotsControllerUpdateResponse = AdminSlotsControllerUpdateRespo
 export type AdminSlotsControllerCancelData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4550,6 +4822,11 @@ export type AdminSlotsControllerSignUpMemberData = {
         memberId: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4568,7 +4845,17 @@ export type AdminSlotsControllerSignUpMemberResponse = AdminSlotsControllerSignU
 export type AdminSlotsControllerRemoveMemberData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         memberId: string;
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4612,6 +4899,11 @@ export type MemberSlotsControllerListComingResponse = MemberSlotsControllerListC
 export type MemberSlotsControllerLeaveData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4630,6 +4922,11 @@ export type MemberSlotsControllerLeaveResponse = MemberSlotsControllerLeaveRespo
 export type MemberSlotsControllerSignUpData = {
     body?: never;
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         slotId: string;
     };
     query?: never;
@@ -4759,6 +5056,11 @@ export type AdminExpensesControllerCancelData = {
         reason: string;
     };
     path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
         expenseId: string;
     };
     query?: never;

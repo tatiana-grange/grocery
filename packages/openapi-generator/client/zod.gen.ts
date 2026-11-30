@@ -2536,6 +2536,13 @@ export const zPaginationQuerySchema = z.object({
 });
 
 /**
+ * Id
+ *
+ * The UUID of the resource
+ */
+export const zId = z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/);
+
+/**
  * ExportName
  *
  * Which CSV export to download.
@@ -2928,7 +2935,7 @@ export const zAdminMembersControllerCreateResponse = zMemberDetail;
 export const zAdminMembersControllerDetailData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -2951,7 +2958,7 @@ export const zAdminMembersControllerDecideData = z.object({
         })
     ]),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -2987,7 +2994,7 @@ export const zAdminMembersControllerUpdateProfileData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3003,7 +3010,7 @@ export const zAdminMembersControllerSetFeeData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3016,7 +3023,7 @@ export const zAdminMembersControllerSetFeeResponse = zFeeSummary;
 export const zAdminMembersControllerListFeePaymentsData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3042,7 +3049,7 @@ export const zAdminMembersControllerRecordFeePaymentData = z.object({
         ]))
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3062,7 +3069,7 @@ export const zAdminMembersControllerSetRolesData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3078,7 +3085,7 @@ export const zAdminMembersControllerTerminateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3093,7 +3100,7 @@ export const zAdminMembersControllerReactivateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3286,7 +3293,7 @@ export const zAdminSuppliersControllerCreateResponse = zCatalogSupplier;
 export const zAdminSuppliersControllerGetData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3371,7 +3378,7 @@ export const zAdminSuppliersControllerUpdateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3384,7 +3391,7 @@ export const zAdminSuppliersControllerUpdateResponse = zCatalogSupplier;
 export const zAdminSuppliersControllerArchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.object({
         cascade: z.string()
@@ -3399,7 +3406,7 @@ export const zAdminSuppliersControllerArchiveResponse = zCatalogSupplier;
 export const zAdminSuppliersControllerUnarchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3452,7 +3459,7 @@ export const zAdminReferentsControllerCreateResponse = zCatalogReferent;
 export const zAdminReferentsControllerDeleteData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3462,7 +3469,7 @@ export const zAdminReferentsControllerDeleteResponse = z.void();
 export const zAdminReferentsControllerGetData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3494,7 +3501,7 @@ export const zAdminReferentsControllerUpdateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3544,7 +3551,7 @@ export const zAdminCategoriesControllerUpdateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3557,7 +3564,7 @@ export const zAdminCategoriesControllerUpdateResponse = zCatalogCategory;
 export const zAdminCategoriesControllerArchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3570,7 +3577,7 @@ export const zAdminCategoriesControllerArchiveResponse = zCatalogCategory;
 export const zAdminCategoriesControllerUnarchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3612,7 +3619,7 @@ export const zAdminProducerCategoriesControllerUpdateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3625,7 +3632,7 @@ export const zAdminProducerCategoriesControllerUpdateResponse = zCatalogProducer
 export const zAdminProducerCategoriesControllerArchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3638,7 +3645,7 @@ export const zAdminProducerCategoriesControllerArchiveResponse = zCatalogProduce
 export const zAdminProducerCategoriesControllerUnarchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3721,7 +3728,7 @@ export const zAdminProductsControllerCreateResponse = zCatalogProductDetail;
 export const zAdminProductsControllerGetData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3776,7 +3783,7 @@ export const zAdminProductsControllerUpdateData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3792,7 +3799,7 @@ export const zAdminProductsControllerSetPriceData = z.object({
         effectiveFrom: z.optional(z.string())
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3805,7 +3812,7 @@ export const zAdminProductsControllerSetPriceResponse = zCatalogProductDetail;
 export const zAdminProductsControllerArchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3818,7 +3825,7 @@ export const zAdminProductsControllerArchiveResponse = zCatalogProduct;
 export const zAdminProductsControllerUnarchiveData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3858,7 +3865,7 @@ export const zShopCatalogControllerListProductsResponse = zShopProductsList;
 export const zShopCatalogControllerGetProductData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3886,7 +3893,7 @@ export const zInventoryControllerListResponse = zStockList;
 export const zInventoryControllerDetailData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        productId: z.string()
+        productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3925,7 +3932,7 @@ export const zCartControllerAddLineResponse = zCart;
 export const zCartControllerRemoveLineData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        lineId: z.string()
+        lineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3940,7 +3947,7 @@ export const zCartControllerUpdateLineData = z.object({
         quantity: z.number().gt(0)
     }),
     path: z.object({
-        lineId: z.string()
+        lineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -3964,7 +3971,7 @@ export const zCartControllerCheckoutResponse = zCheckoutResult;
 export const zStaffWalletControllerGetWalletData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.object({
         offset: z.int().gte(0).lte(9007199254740991).default(0),
@@ -3988,7 +3995,7 @@ export const zStaffWalletControllerRecordPaymentData = z.object({
         note: z.optional(z.string().max(500))
     }),
     path: z.object({
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.object({
         offset: z.int().gte(0).lte(9007199254740991).default(0),
@@ -4007,7 +4014,7 @@ export const zStaffWalletControllerCorrectPaymentData = z.object({
     }),
     path: z.object({
         entryId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.object({
         offset: z.int().gte(0).lte(9007199254740991).default(0),
@@ -4031,7 +4038,7 @@ export const zStaffWalletControllerRecordRefundData = z.object({
         reason: z.string().min(1).max(500)
     }),
     path: z.object({
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.object({
         offset: z.int().gte(0).lte(9007199254740991).default(0),
@@ -4061,7 +4068,7 @@ export const zMemberWalletControllerGetOwnWalletResponse = zWallet;
 export const zAdminSupplierPurchasingControllerAggregateData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        supplierId: z.string()
+        supplierId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4089,7 +4096,7 @@ export const zAdminPurchasingControllerListResponse = zSupplierOrdersList;
 export const zAdminPurchasingControllerGetData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4102,7 +4109,7 @@ export const zAdminPurchasingControllerGetResponse = zSupplierOrderDetail;
 export const zAdminPurchasingControllerExportData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4117,7 +4124,7 @@ export const zAdminPurchasingControllerSendData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4132,7 +4139,7 @@ export const zAdminPurchasingControllerCloseData = z.object({
         version: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4151,7 +4158,7 @@ export const zAdminPurchasingControllerRecordReceptionData = z.object({
         })).min(1)
     }),
     path: z.object({
-        id: z.string()
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4240,7 +4247,7 @@ export const zDistributionControllerSearchMembersResponse = zDistributionMemberL
 export const zDistributionControllerMemberScreenData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4260,7 +4267,7 @@ export const zDistributionControllerRecordHandoverData = z.object({
         note: z.optional(z.string().max(500))
     }),
     path: z.object({
-        orderId: z.string()
+        orderId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4294,7 +4301,7 @@ export const zDistributionControllerCreateExpressOrderData = z.object({
         note: z.optional(z.string().max(500))
     }),
     path: z.object({
-        memberId: z.string()
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4322,7 +4329,7 @@ export const zDistributionControllerListWaitingResponse = zWaitingOrderList;
 export const zDistributionControllerGetHandoverData = z.object({
     body: z.optional(z.never()),
     path: z.object({
-        handoverId: z.string()
+        handoverId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });
@@ -4337,7 +4344,7 @@ export const zDistributionControllerReverseHandoverData = z.object({
         note: z.string().min(1).max(500)
     }),
     path: z.object({
-        handoverId: z.string()
+        handoverId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
     query: z.optional(z.never())
 });

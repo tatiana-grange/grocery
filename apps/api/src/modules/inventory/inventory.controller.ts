@@ -6,7 +6,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { AdminOnly } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
 import {
@@ -19,6 +18,7 @@ import {
 } from './contracts/stock.contract'
 import { InventoryMapper } from './inventory.mapper'
 import { InventoryService } from './inventory.service'
+import { idParamSchema } from '../../common/route-param'
 
 /**
  * Read-only stock and cost price. Every write to stock happens as a side effect of recording
@@ -48,7 +48,7 @@ export class InventoryController {
   }
 
   @TypedRoute.Get('products/:productId/stock', stockDetailSchema)
-  async detail(@TypedParam('productId', z.string()) productId: string) {
+  async detail(@TypedParam('productId', idParamSchema) productId: string) {
     // A never-received product is a normal state: `0` / `null` / no movements, not a 404
     // (FR-020). `getProduct` still 404s a product id that does not exist at all.
     const product = await this.inventory.getProduct(productId)

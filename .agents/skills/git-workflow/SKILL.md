@@ -79,7 +79,16 @@ and do not wait: stack the branches.
 - Never write the token `BREAKING-CHANGE:` unless you intend to force a major release.
   For an intentional major, use `type(scope)!: <gitmoji> subject` instead.
 
-## Pull requests
+## No pull requests (since 2026-11-30)
+
+The project opens no more pull requests. When the user asks for the merge: run the gates
+locally, then `git switch staging && git pull --ff-only && git merge --squash <branch>`,
+commit with the curated message (title, rationale prose, one conventional paragraph per extra
+consumer-visible change, the same rules as the PR title and description below), `git push`,
+and delete the branch. See `CONTRIBUTING.md`, "No pull requests". The section below is the
+earlier process, kept for its message rules.
+
+## Pull requests (earlier process)
 
 - Open a PR only when the user asks for it (see Autonomy).
 - Base: `staging` for a normal feature PR; the parent feature branch for a stacked one

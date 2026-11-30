@@ -31,8 +31,11 @@ Commit on your own, share only when asked.
 
 - **Commit without asking.** On a feature branch, commit every coherent step as you go. You
   do not need my go-ahead for that.
-- **Never push, open a pull request, or merge unless I ask for it.** Finishing the work is
-  not a request, and green CI is not consent.
+- **Never push or merge unless I ask for it.** Finishing the work is not a request, and green
+  CI is not consent.
+- **No pull requests** (decided 2026-11-30). A feature branch lands on `staging` as one squash
+  commit made from the CLI, then pushed, when I ask for the merge. Run the gates locally first:
+  no CI runs before the push. Details in `CONTRIBUTING.md`, "No pull requests".
 - **Never add a `Co-Authored-By:` line, and never credit Claude in a commit message.** If
   the tool adds one by default, strip it before committing.
 - Branch off `staging` by default. Branch off the parent feature branch when the work
@@ -89,10 +92,15 @@ the chisel block, because `chisel update` rewrites the block and the files chise
   `db:fresh:seed` against `.env` without checking `docker ps` first. For manual checks, use the
   disposable E2E stack (see `apps/documentation/src/content/docs/guides/web-spa-e2e.mdx`, "Manual
   checks on the E2E stack").
-- **Known flaky tests.** Wallet and distribution tests sometimes fail in a full `pnpm test` run and
-  pass alone. So does the accounting period browser test (`accounting.spec.ts`, the period picker
-  under load) until its own task fixes the race. Rerun once and say so in the report. Do not hide
-  it, and do not edit the test.
+- **Known flaky tests.** The API tests no longer fail at random. Their cause was another program
+  answering on the test app's port, fixed in November 2026 ("The test app listens on 127.0.0.1" in
+  `apps/documentation/src/content/docs/guides/api-testing.mdx`). An API test that fails once and
+  passes on the rerun is a real signal: report it with its log, never just rerun it. The browser
+  suite still has known flaky tests: the accounting period test (`accounting.spec.ts`, the period
+  picker under load) until its own task fixes the race, and `account.spec.ts`,
+  `admin-inventory-stock.spec.ts` and `wallet-topup.spec.ts`, which each failed once under a full
+  run on 2026-11-26 and passed alone, cause not found. For those, rerun once and say so in the
+  report. Do not hide it, and do not edit the test.
 - **Prove the red at once.** As soon as a step's first failing test has run red, the Typist writes
   the red log's name and its error line in the worklog, before any production file. On a long step,
   commit the test file with that line. After a stop, file times are no proof of the order.

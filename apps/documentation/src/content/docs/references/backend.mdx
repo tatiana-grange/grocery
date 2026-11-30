@@ -83,6 +83,10 @@ Then follow these steps (adapt as needed):
 - Use Zod schemas for request validation
 - Define schemas in the contracts directory
 - Use `TypedBody`, `TypedParam`, and other typed decorators from `@lonestone/nzoth/server`
+- Check every id in a route path with `idParamSchema` (`apps/api/src/common/route-param.ts`):
+  `@TypedParam('id', idParamSchema)`. A malformed id then answers 400 instead of a 500 from the
+  database. A test in `apps/api/src/common/tests/route-id-param.spec.ts` fails on any id
+  parameter that does not use it.
 - Export types from schemas using `z.infer<typeof schema>`
 - Use `.meta()` to add OpenAPI documentation metadata to schemas
 

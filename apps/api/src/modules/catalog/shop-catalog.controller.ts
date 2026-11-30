@@ -7,7 +7,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { Public } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
 import { InventoryService } from '../inventory/inventory.service'
@@ -24,6 +23,7 @@ import {
   shopProductSortingSchema,
   shopProductsListSchema,
 } from './contracts/shop-catalog.contract'
+import { idParamSchema } from '../../common/route-param'
 
 /**
  * Public, read-only surface over the catalogue: non-archived products only, a narrower
@@ -63,7 +63,7 @@ export class ShopCatalogController {
   }
 
   @TypedRoute.Get('products/:id', shopProductDetailSchema)
-  async getProduct(@TypedParam('id', z.string()) id: string) {
+  async getProduct(@TypedParam('id', idParamSchema) id: string) {
     const product = await this.catalog.getShopProductDetail(id)
     const level = await this.inventory.getStockLevel(product.id)
     return this.mapper.toShopProductDetail(product, level.quantityOnHand)

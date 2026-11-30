@@ -7,7 +7,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { HttpCode, UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { AdminOnly } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
 import { InventoryService } from '../inventory/inventory.service'
@@ -34,6 +33,7 @@ import {
   supplierOrdersListSchema,
 } from './contracts/supplier-order.contract'
 import type { SupplierOrder } from './entities/supplier-order.entity'
+import { idParamSchema } from '../../common/route-param'
 
 /** Cost estimates for every product appearing on the given supplier orders, in one query. */
 async function costLevelsFor(
@@ -63,7 +63,7 @@ export class AdminSupplierPurchasingController {
   ) {}
 
   @TypedRoute.Post(':supplierId/purchasing/aggregate', aggregateResultSchema)
-  async aggregate(@TypedParam('supplierId', z.string()) supplierId: string) {
+  async aggregate(@TypedParam('supplierId', idParamSchema) supplierId: string) {
     const result = await this.purchasing.aggregate(supplierId)
     const costs = await costLevelsFor(this.inventory, [result.supplierOrder])
     return this.mapper.toAggregateResult(result, costs)
@@ -91,14 +91,14 @@ export class AdminPurchasingController {
   }
 
   @TypedRoute.Get('supplier-orders/:id', supplierOrderDetailSchema)
-  async get(@TypedParam('id', z.string()) id: string) {
+  async get(@TypedParam('id', idParamSchema) id: string) {
     const order = await this.purchasing.getSupplierOrderDetail(id)
     const costs = await costLevelsFor(this.inventory, [order])
     return this.mapper.toSupplierOrderDetail(order, costs)
   }
 
   @TypedRoute.Get('supplier-orders/:id/export', supplierOrderExportSchema)
-  async export(@TypedParam('id', z.string()) id: string) {
+  async export(@TypedParam('id', idParamSchema) id: string) {
     const order = await this.purchasing.getSupplierOrderDetail(id)
     return this.mapper.toExport(order)
   }
@@ -106,7 +106,7 @@ export class AdminPurchasingController {
   @TypedRoute.Post('supplier-orders/:id/send', supplierOrderDetailSchema)
   @HttpCode(200)
   async send(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(sendSupplierOrderSchema) body: SendSupplierOrderInput,
   ) {
     await this.purchasing.send(id, body.version)
@@ -118,7 +118,7 @@ export class AdminPurchasingController {
   @TypedRoute.Post('supplier-orders/:id/close', supplierOrderDetailSchema)
   @HttpCode(200)
   async close(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(closeSupplierOrderSchema) body: CloseSupplierOrderInput,
   ) {
     await this.purchasing.close(id, body.version)
@@ -129,7 +129,7 @@ export class AdminPurchasingController {
 
   @TypedRoute.Post('supplier-orders/:id/receptions', receptionSchema)
   async recordReception(
-    @TypedParam('id', z.string()) id: string,
+    @TypedParam('id', idParamSchema) id: string,
     @TypedBody(recordReceptionSchema) body: RecordReceptionInput,
   ) {
     const reception = await this.purchasing.recordReception(id, body)

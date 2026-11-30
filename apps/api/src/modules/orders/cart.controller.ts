@@ -1,6 +1,5 @@
 import { TypedBody, TypedController, TypedParam, TypedRoute } from '@lonestone/nzoth/server'
 import { UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { MemberScoped, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -17,6 +16,7 @@ import {
 import { checkoutResultSchema } from './contracts/order.contract'
 import { OrdersMapper } from './orders.mapper'
 import { OrdersService } from './orders.service'
+import { idParamSchema } from '../../common/route-param'
 
 @TypedController('cart', undefined, { tags: ['Cart'] })
 @UseGuards(AuthGuard)
@@ -61,7 +61,7 @@ export class CartController {
   @TypedRoute.Put('lines/:lineId', cartSchema)
   async updateLine(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('lineId', z.string()) lineId: string,
+    @TypedParam('lineId', idParamSchema) lineId: string,
     @TypedBody(updateCartLineSchema) body: UpdateCartLineInput,
   ) {
     const cart = await this.cartService.updateLine(session.user.id, lineId, body)
@@ -71,7 +71,7 @@ export class CartController {
   @TypedRoute.Delete('lines/:lineId', cartSchema)
   async removeLine(
     @Session() session: LoggedInBetterAuthSession,
-    @TypedParam('lineId', z.string()) lineId: string,
+    @TypedParam('lineId', idParamSchema) lineId: string,
   ) {
     const cart = await this.cartService.removeLine(session.user.id, lineId)
     return this.present(cart)

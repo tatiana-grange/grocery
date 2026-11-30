@@ -6,7 +6,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { AdminOnly, MemberScoped, Session, StaffOnly } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -25,6 +24,7 @@ import {
 import { PaymentCorrectionService } from './payment-correction.service'
 import { WalletMapper } from './wallet.mapper'
 import { WalletService } from './wallet.service'
+import { idParamSchema } from '../../common/route-param'
 
 /**
  * What the distribution table needs: read a member's account, and record money they hand
@@ -42,7 +42,7 @@ export class StaffWalletController {
 
   @TypedRoute.Get('members/:memberId', walletSchema)
   async getWallet(
-    @TypedParam('memberId', z.string()) memberId: string,
+    @TypedParam('memberId', idParamSchema) memberId: string,
     @PaginationParams(walletPaginationSchema) pagination: WalletPagination,
   ) {
     const member = await this.wallet.getMember(memberId)
@@ -55,7 +55,7 @@ export class StaffWalletController {
    */
   @TypedRoute.Post('members/:memberId/payments', walletSchema)
   async recordPayment(
-    @TypedParam('memberId', z.string()) memberId: string,
+    @TypedParam('memberId', idParamSchema) memberId: string,
     @TypedBody(recordPaymentSchema) body: RecordPaymentInput,
     @Session() session: LoggedInBetterAuthSession,
     @PaginationParams(walletPaginationSchema) pagination: WalletPagination,
@@ -79,8 +79,8 @@ export class StaffWalletController {
    */
   @TypedRoute.Post('members/:memberId/entries/:entryId/correction', walletSchema)
   async correctPayment(
-    @TypedParam('memberId', z.string()) memberId: string,
-    @TypedParam('entryId', z.string().uuid()) entryId: string,
+    @TypedParam('memberId', idParamSchema) memberId: string,
+    @TypedParam('entryId', idParamSchema) entryId: string,
     @TypedBody(correctPaymentSchema) body: CorrectPaymentInput,
     @Session() session: LoggedInBetterAuthSession,
     @PaginationParams(walletPaginationSchema) pagination: WalletPagination,
@@ -96,7 +96,7 @@ export class StaffWalletController {
   @AdminOnly()
   @TypedRoute.Post('members/:memberId/refunds', walletSchema)
   async recordRefund(
-    @TypedParam('memberId', z.string()) memberId: string,
+    @TypedParam('memberId', idParamSchema) memberId: string,
     @TypedBody(refundSchema) body: RefundInput,
     @Session() session: LoggedInBetterAuthSession,
     @PaginationParams(walletPaginationSchema) pagination: WalletPagination,

@@ -7,7 +7,6 @@ import {
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { UseGuards } from '@nestjs/common'
-import { z } from 'zod'
 import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { Session, StaffOnly } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
@@ -36,6 +35,7 @@ import {
 } from './contracts/distribution-screen.contract'
 import { DistributionMapper } from './distribution.mapper'
 import { DistributionService } from './distribution.service'
+import { idParamSchema } from '../../common/route-param'
 
 /**
  * The distribution table. `@StaffOnly()` — a distributor or an admin; a plain member is
@@ -65,7 +65,7 @@ export class DistributionController {
   }
 
   @TypedRoute.Get('members/:memberId', distributionMemberScreenSchema)
-  async memberScreen(@TypedParam('memberId', z.string()) memberId: string) {
+  async memberScreen(@TypedParam('memberId', idParamSchema) memberId: string) {
     // A member with nothing outstanding is a normal state — an empty order list, not a 404.
     return this.mapper.toMemberScreen(await this.distribution.getMemberScreen(memberId))
   }
@@ -79,7 +79,7 @@ export class DistributionController {
    */
   @TypedRoute.Post('orders/:orderId/handovers', handoverSchema)
   async recordHandover(
-    @TypedParam('orderId', z.string()) orderId: string,
+    @TypedParam('orderId', idParamSchema) orderId: string,
     @TypedBody(recordHandoverSchema) body: RecordHandoverInput,
     @Session() session: LoggedInBetterAuthSession,
   ) {
@@ -109,7 +109,7 @@ export class DistributionController {
   /** Create the order and hand it over in one step (FR-017). Nothing exists before this. */
   @TypedRoute.Post('members/:memberId/express-orders', handoverSchema)
   async createExpressOrder(
-    @TypedParam('memberId', z.string()) memberId: string,
+    @TypedParam('memberId', idParamSchema) memberId: string,
     @TypedBody(createExpressOrderSchema) body: CreateExpressOrderInput,
     @Session() session: LoggedInBetterAuthSession,
   ) {
@@ -145,7 +145,7 @@ export class DistributionController {
 
   /** One handover, for the on-screen receipt. */
   @TypedRoute.Get('handovers/:handoverId', handoverSchema)
-  async getHandover(@TypedParam('handoverId', z.string()) handoverId: string) {
+  async getHandover(@TypedParam('handoverId', idParamSchema) handoverId: string) {
     const { handover, isReversed, balanceCents } = await this.distribution.getHandover(handoverId)
     return this.mapper.toHandover(handover, balanceCents, isReversed)
   }
@@ -153,7 +153,7 @@ export class DistributionController {
   /** Undo a validated handover (FR-028–FR-030). The original is never written to. */
   @TypedRoute.Post('handovers/:handoverId/reversal', handoverSchema)
   async reverseHandover(
-    @TypedParam('handoverId', z.string()) handoverId: string,
+    @TypedParam('handoverId', idParamSchema) handoverId: string,
     @TypedBody(reverseHandoverSchema) body: ReverseHandoverInput,
     @Session() session: LoggedInBetterAuthSession,
   ) {
