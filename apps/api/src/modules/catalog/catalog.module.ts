@@ -12,10 +12,12 @@ import { CatalogMapper } from './catalog.mapper'
 import { CatalogService } from './catalog.service'
 import { Category } from './entities/category.entity'
 import { ProducerCategory } from './entities/producer-category.entity'
+import { ProductComposition } from './entities/product-composition.entity'
 import { ProductPrice } from './entities/product-price.entity'
 import { Product } from './entities/product.entity'
 import { Referent } from './entities/referent.entity'
 import { Supplier } from './entities/supplier.entity'
+import { ProductCompositionService } from './product-composition.service'
 import { ShopCatalogController } from './shop-catalog.controller'
 
 @Module({
@@ -25,6 +27,7 @@ import { ShopCatalogController } from './shop-catalog.controller'
       Category,
       Product,
       ProductPrice,
+      ProductComposition,
       Referent,
       ProducerCategory,
     ]),
@@ -39,7 +42,7 @@ import { ShopCatalogController } from './shop-catalog.controller'
     AdminProductsController,
     ShopCatalogController,
   ],
-  providers: [CatalogService, CatalogMapper],
+  providers: [CatalogService, CatalogMapper, ProductCompositionService],
   exports: [CatalogService],
 })
 export class CatalogModule {}

@@ -13,6 +13,7 @@ import { AdminOnly, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
 import { CatalogMapper } from './catalog.mapper'
 import { CatalogService } from './catalog.service'
+import { ProductCompositionService } from './product-composition.service'
 import {
   categoriesListSchema,
   categorySchema,
@@ -29,6 +30,10 @@ import {
   type UpdateProducerCategoryInput,
   updateProducerCategorySchema,
 } from './contracts/producer-category.contract'
+import {
+  type SetProductCompositionInput,
+  setProductCompositionSchema,
+} from './contracts/product-composition.contract'
 import {
   type SetProductPriceInput,
   setProductPriceSchema,
@@ -290,8 +295,16 @@ export class AdminProducerCategoriesController {
 export class AdminProductsController {
   constructor(
     private readonly catalog: CatalogService,
+    private readonly compositions: ProductCompositionService,
     private readonly mapper: CatalogMapper,
   ) {}
+
+  /** The product detail with its composition and the admin who wrote it. */
+  private async readDetail(id: string) {
+    const product = await this.catalog.getProductDetail(id)
+    const compositions = await this.compositions.findForProducts([id], { withAuthor: true })
+    return this.mapper.toProductDetail(product, compositions.get(id) ?? null)
+  }
 
   @TypedRoute.Get('', productsListSchema)
   async list(
@@ -308,8 +321,7 @@ export class AdminProductsController {
 
   @TypedRoute.Get(':id', productDetailSchema)
   async get(@TypedParam('id', idParamSchema) id: string) {
-    const product = await this.catalog.getProductDetail(id)
-    return this.mapper.toProductDetail(product)
+    return this.readDetail(id)
   }
 
   @TypedRoute.Post('', productDetailSchema)
@@ -318,7 +330,7 @@ export class AdminProductsController {
     @TypedBody(createProductSchema) body: CreateProductInput,
   ) {
     const product = await this.catalog.createProduct(body, session.user.id)
-    return this.mapper.toProductDetail(await this.catalog.getProductDetail(product.id))
+    return this.readDetail(product.id)
   }
 
   @TypedRoute.Put(':id', productDetailSchema)
@@ -327,7 +339,7 @@ export class AdminProductsController {
     @TypedBody(updateProductSchema) body: UpdateProductInput,
   ) {
     await this.catalog.updateProduct(id, body)
-    return this.mapper.toProductDetail(await this.catalog.getProductDetail(id))
+    return this.readDetail(id)
   }
 
   @TypedRoute.Post(':id/price', productDetailSchema)
@@ -338,7 +350,23 @@ export class AdminProductsController {
     @TypedBody(setProductPriceSchema) body: SetProductPriceInput,
   ) {
     await this.catalog.setProductPrice(id, body, session.user.id)
-    return this.mapper.toProductDetail(await this.catalog.getProductDetail(id))
+    return this.readDetail(id)
+  }
+
+  @TypedRoute.Put(':id/composition', productDetailSchema)
+  async setComposition(
+    @Session() session: LoggedInBetterAuthSession,
+    @TypedParam('id', idParamSchema) id: string,
+    @TypedBody(setProductCompositionSchema) body: SetProductCompositionInput,
+  ) {
+    await this.compositions.write({ productId: id, text: body.text, userId: session.user.id })
+    return this.readDetail(id)
+  }
+
+  @TypedRoute.Delete(':id/composition', productDetailSchema)
+  async clearComposition(@TypedParam('id', idParamSchema) id: string) {
+    await this.compositions.clear(id)
+    return this.readDetail(id)
   }
 
   @TypedRoute.Post(':id/archive', productSchema)

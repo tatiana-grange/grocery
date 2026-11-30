@@ -66,6 +66,23 @@ cannot be archived while active products reference it.
 
 Endpoints: `admin/suppliers*`, `admin/categories*`, `admin/products*`.
 
+#### The composition of the week (since 2026-11-30)
+
+Some products are vegetable baskets: the price is fixed, the content changes with each week's
+harvest. Any product can carry a composition of the week, free text an admin writes on the
+product page. It lives in its own table, `productComposition`, one row per product: the text
+(trimmed, at most 1,000 characters), the date it was written and the admin who wrote it.
+
+- `PUT admin/products/:id/composition` writes or replaces it; an empty text clears it.
+  `DELETE admin/products/:id/composition` clears it. Both are admin only and answer with the
+  product detail. Clearing deletes the row: there is no history and no expiry.
+- It has its own table and its own route so that writing it never raises the product's version,
+  which guards the full product form: an admin can update the basket while another has the form
+  open.
+- The shop's product list and product page carry the text and its date, never the author. The
+  product page shows "Composition du 2 décembre" and the text as plain text, line breaks kept;
+  the card shows only the mention with its date. A product with none shows nothing new.
+
 ## Frontend
 
 `apps/web-spa/app/features/` — `auth` (login, register, and forgot-password screens with an

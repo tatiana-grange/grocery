@@ -119,6 +119,15 @@ export const zSetProductPrice = z.object({
 });
 
 /**
+ * SetProductComposition
+ *
+ * Write or replace the week’s composition of a product; a text empty after the trim clears it
+ */
+export const zSetProductComposition = z.object({
+    text: z.string().max(1000)
+});
+
+/**
  * CorrectPaymentInput
  *
  * Why a recorded payment is being corrected. The reason is kept on the correction row and the member can read it in their history.
@@ -1171,7 +1180,18 @@ export const zCatalogProductDetail = z.object({
     weightTolerancePercent: z.optional(z.union([
         z.int().gte(-9007199254740991).lte(9007199254740991),
         z.null()
-    ]))
+    ])),
+    composition: z.union([
+        z.object({
+            text: z.string(),
+            writtenAt: z.string(),
+            writtenByName: z.optional(z.union([
+                z.string(),
+                z.null()
+            ]))
+        }),
+        z.null()
+    ])
 });
 
 /**
@@ -1225,7 +1245,14 @@ export const zShopProduct = z.object({
         'in_store',
         'both'
     ]),
-    quantityOnHand: z.number().gte(0)
+    quantityOnHand: z.number().gte(0),
+    composition: z.union([
+        z.object({
+            text: z.string(),
+            writtenAt: z.string()
+        }),
+        z.null()
+    ])
 });
 
 /**
@@ -1271,6 +1298,13 @@ export const zShopProductDetail = z.object({
     currentPriceEur: z.number().gt(0),
     orderingMode: zProductOrderingMode,
     quantityOnHand: z.number().gte(0),
+    composition: z.union([
+        z.object({
+            text: z.string(),
+            writtenAt: z.string()
+        }),
+        z.null()
+    ]),
     description: z.optional(z.union([
         z.string(),
         z.null()
@@ -4069,6 +4103,34 @@ export const zAdminProductsControllerSetPriceData = z.object({
  * A product with its full price history
  */
 export const zAdminProductsControllerSetPriceResponse = zCatalogProductDetail;
+
+export const zAdminProductsControllerClearCompositionData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * A product with its full price history
+ */
+export const zAdminProductsControllerClearCompositionResponse = zCatalogProductDetail;
+
+export const zAdminProductsControllerSetCompositionData = z.object({
+    body: z.object({
+        text: z.string().max(1000)
+    }),
+    path: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.optional(z.never())
+});
+
+/**
+ * A product with its full price history
+ */
+export const zAdminProductsControllerSetCompositionResponse = zCatalogProductDetail;
 
 export const zAdminProductsControllerArchiveData = z.object({
     body: z.optional(z.never()),

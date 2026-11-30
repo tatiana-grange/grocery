@@ -201,6 +201,15 @@ export type SetProductPrice = {
 };
 
 /**
+ * SetProductComposition
+ *
+ * Write or replace the week’s composition of a product; a text empty after the trim clears it
+ */
+export type SetProductComposition = {
+    text: string;
+};
+
+/**
  * RecordPaymentInput
  *
  * Money the member has actually handed over. Entered by a human after the fact — the system does not reconcile against a bank feed.
@@ -1011,6 +1020,11 @@ export type CatalogProductDetail = {
     priceHistory: Array<CatalogPriceWindow>;
     averageWeightGrams?: number | null;
     weightTolerancePercent?: number | null;
+    composition: {
+        text: string;
+        writtenAt: string;
+        writtenByName?: string | null;
+    } | null;
 };
 
 /**
@@ -1102,6 +1116,10 @@ export type ShopProduct = {
      */
     orderingMode: 'pre_order' | 'in_store' | 'both';
     quantityOnHand: number;
+    composition: {
+        text: string;
+        writtenAt: string;
+    } | null;
 };
 
 /**
@@ -1139,6 +1157,10 @@ export type ShopProductDetail = {
     currentPriceEur: number;
     orderingMode: ProductOrderingMode;
     quantityOnHand: number;
+    composition: {
+        text: string;
+        writtenAt: string;
+    } | null;
     description?: string | null;
     barcode?: string | null;
 };
@@ -4045,6 +4067,59 @@ export type AdminProductsControllerSetPriceResponses = {
 };
 
 export type AdminProductsControllerSetPriceResponse = AdminProductsControllerSetPriceResponses[keyof AdminProductsControllerSetPriceResponses];
+
+export type AdminProductsControllerClearCompositionData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/products/{id}/composition';
+};
+
+export type AdminProductsControllerClearCompositionResponses = {
+    /**
+     * A product with its full price history
+     */
+    200: CatalogProductDetail;
+};
+
+export type AdminProductsControllerClearCompositionResponse = AdminProductsControllerClearCompositionResponses[keyof AdminProductsControllerClearCompositionResponses];
+
+export type AdminProductsControllerSetCompositionData = {
+    /**
+     * SetProductComposition
+     *
+     * Write or replace the week’s composition of a product; a text empty after the trim clears it
+     */
+    body: {
+        text: string;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/products/{id}/composition';
+};
+
+export type AdminProductsControllerSetCompositionResponses = {
+    /**
+     * A product with its full price history
+     */
+    200: CatalogProductDetail;
+};
+
+export type AdminProductsControllerSetCompositionResponse = AdminProductsControllerSetCompositionResponses[keyof AdminProductsControllerSetCompositionResponses];
 
 export type AdminProductsControllerArchiveData = {
     body?: never;

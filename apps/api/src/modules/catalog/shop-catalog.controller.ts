@@ -12,6 +12,7 @@ import { AuthGuard } from '../auth/auth.guard'
 import { InventoryService } from '../inventory/inventory.service'
 import { CatalogMapper } from './catalog.mapper'
 import { CatalogService } from './catalog.service'
+import { ProductCompositionService } from './product-composition.service'
 import {
   type ShopProductFiltering,
   shopProductFilteringSchema,
@@ -39,6 +40,7 @@ export class ShopCatalogController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly inventory: InventoryService,
+    private readonly compositions: ProductCompositionService,
     private readonly mapper: CatalogMapper,
   ) {}
 
@@ -59,13 +61,19 @@ export class ShopCatalogController {
     // carried over to the mapper: the cost price rides along in `StockLevel` and is staff-only.
     const levels = await this.inventory.getStockLevels(result.products.map((p) => p.id))
     const quantities = new Map([...levels].map(([id, level]) => [id, level.quantityOnHand]))
-    return this.mapper.toShopProductsList(result, quantities)
+    const compositions = await this.compositions.findForProducts(result.products.map((p) => p.id))
+    return this.mapper.toShopProductsList(result, quantities, compositions)
   }
 
   @TypedRoute.Get('products/:id', shopProductDetailSchema)
   async getProduct(@TypedParam('id', idParamSchema) id: string) {
     const product = await this.catalog.getShopProductDetail(id)
     const level = await this.inventory.getStockLevel(product.id)
-    return this.mapper.toShopProductDetail(product, level.quantityOnHand)
+    const compositions = await this.compositions.findForProducts([product.id])
+    return this.mapper.toShopProductDetail(
+      product,
+      level.quantityOnHand,
+      compositions.get(product.id) ?? null,
+    )
   }
 }

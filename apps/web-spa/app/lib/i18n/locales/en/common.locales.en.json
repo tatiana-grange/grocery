@@ -373,6 +373,26 @@
       "restored": "Restored",
       "error": "Something went wrong",
       "priceUpdated": "Price updated"
+    },
+    "composition": {
+      "title": "This week's composition",
+      "hint": "What members see on the product page. Rewrite it every week.",
+      "placeholder": "Carrots, leeks, red beets, a bunch of parsley…",
+      "count": "{{count}} / {{max}}",
+      "save": "Save",
+      "clear": "Clear",
+      "written": "Written on {{date}} by {{name}}",
+      "unknownAuthor": "unknown author",
+      "none": "No composition yet.",
+      "clearConfirm": {
+        "title": "Clear the composition?",
+        "description": "The text disappears from the shop and cannot be brought back.",
+        "confirm": "Clear"
+      },
+      "toasts": {
+        "saved": "Composition saved",
+        "cleared": "Composition cleared"
+      }
     }
   },
   "shop": {
@@ -425,6 +445,10 @@
     "pagination": {
       "loadMore": "Show more",
       "showing": "{{shown}} of {{total}}"
+    },
+    "composition": {
+      "heading": "Composition of {{date}}",
+      "mention": "Composition of {{date}}"
     }
   },
   "cart": {

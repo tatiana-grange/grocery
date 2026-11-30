@@ -460,4 +460,152 @@ describe('catalogController (e2e)', () => {
       expect(await activeSince()).toBeGreaterThan(first!)
     })
   })
+
+  describe('product composition', () => {
+    const putComposition = (id: string, text: string, session = admin) =>
+      request.withSession(session).put(`/admin/products/${id}/composition`).send({ text })
+
+    async function makeAdmin(
+      context: { orm: { em: { fork: () => EntityManager } } },
+      name: string,
+    ) {
+      const em: EntityManager = context.orm.em.fork()
+      const { user } = await createMemberData(em, {
+        user: {
+          name,
+          email: `${name.toLowerCase()}-${Math.random().toString(36).slice(2)}@example.com`,
+        },
+        roles: ['member', 'admin'],
+        status: 'active',
+      })
+      return createSessionFromUser(user)
+    }
+
+    it('admin-writes: an admin writes the composition; it comes back with the product, its date and its author, and the product version does not move', async () => {
+      const { product } = await makeProduct()
+      const before = Date.now()
+      const res = await putComposition(product.id, 'Carottes, poireaux, betteraves')
+
+      expect(res.status).toBe(200)
+      expect(res.body.id).toBe(product.id)
+      expect(res.body.version).toBe(product.version)
+      expect(res.body.composition).toMatchObject({
+        text: 'Carottes, poireaux, betteraves',
+        writtenByName: 'Admin',
+      })
+      expect(new Date(res.body.composition.writtenAt).getTime()).toBeGreaterThanOrEqual(
+        before - 1000,
+      )
+
+      const read = await request.withSession(admin).get(`/admin/products/${product.id}`)
+      expect(read.body.composition.text).toBe('Carottes, poireaux, betteraves')
+      expect(read.body.version).toBe(product.version)
+    })
+
+    it('replaces the text, the date and the author', async (context) => {
+      const other = await makeAdmin(context, 'Autre')
+      const { product } = await makeProduct()
+      const first = await putComposition(product.id, 'Semaine 1')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const second = await putComposition(product.id, 'Semaine 2', other)
+
+      expect(second.status).toBe(200)
+      expect(second.body.composition.text).toBe('Semaine 2')
+      expect(second.body.composition.writtenByName).toBe('Autre')
+      expect(new Date(second.body.composition.writtenAt).getTime()).toBeGreaterThan(
+        new Date(first.body.composition.writtenAt).getTime(),
+      )
+    })
+
+    it('clears the composition with DELETE, and clearing none is not an error', async () => {
+      const { product } = await makeProduct()
+      await putComposition(product.id, 'Chou')
+
+      const cleared = await request
+        .withSession(admin)
+        .del(`/admin/products/${product.id}/composition`)
+      expect(cleared.status).toBe(200)
+      expect(cleared.body.composition).toBeNull()
+
+      const again = await request
+        .withSession(admin)
+        .del(`/admin/products/${product.id}/composition`)
+      expect(again.status).toBe(200)
+      expect(again.body.composition).toBeNull()
+    })
+
+    it('reads null on a product that never had one', async () => {
+      const { product } = await makeProduct()
+      expect(product.composition).toBeNull()
+    })
+
+    it('clears the composition when the text is blank', async () => {
+      const { product } = await makeProduct()
+      await putComposition(product.id, 'Chou')
+      const res = await putComposition(product.id, '   \n  ')
+      expect(res.status).toBe(200)
+      expect(res.body.composition).toBeNull()
+    })
+
+    it('trims the text and keeps the line breaks inside', async () => {
+      const { product } = await makeProduct()
+      const res = await putComposition(product.id, '  Carottes\nPoireaux  \n')
+      expect(res.body.composition.text).toBe('Carottes\nPoireaux')
+    })
+
+    it('accepts exactly 1,000 characters and refuses 1,001', async () => {
+      const { product } = await makeProduct()
+      expect((await putComposition(product.id, 'a'.repeat(1000))).status).toBe(200)
+      expect((await putComposition(product.id, 'a'.repeat(1001))).status).toBe(400)
+      const read = await request.withSession(admin).get(`/admin/products/${product.id}`)
+      expect(read.body.composition.text).toHaveLength(1000)
+    })
+
+    it('rejects a member and a distributor with 403, and no session with 401', async (context) => {
+      const em: EntityManager = context.orm.em.fork()
+      const { product } = await makeProduct()
+      const { user: plain } = await createMemberData(em, { roles: ['member'], status: 'active' })
+      const { user: distributor } = await createMemberData(em, {
+        roles: ['member', 'distributor'],
+        status: 'active',
+      })
+
+      for (const user of [plain, distributor]) {
+        const session = createSessionFromUser(user)
+        expect((await putComposition(product.id, 'Chou', session)).status).toBe(403)
+        expect(
+          (await request.withSession(session).del(`/admin/products/${product.id}/composition`))
+            .status,
+        ).toBe(403)
+      }
+      expect(
+        (await request.put(`/admin/products/${product.id}/composition`).send({ text: 'Chou' }))
+          .status,
+      ).toBe(401)
+      expect((await request.del(`/admin/products/${product.id}/composition`)).status).toBe(401)
+    })
+
+    it('answers 404 for an unknown product and 400 for a malformed id', async () => {
+      const unknown = '00000000-0000-4000-8000-000000000000'
+      expect((await putComposition(unknown, 'Chou')).status).toBe(404)
+      expect(
+        (await request.withSession(admin).del(`/admin/products/${unknown}/composition`)).status,
+      ).toBe(404)
+      expect((await putComposition('not-an-id', 'Chou')).status).toBe(400)
+      expect(
+        (await request.withSession(admin).del('/admin/products/not-an-id/composition')).status,
+      ).toBe(400)
+    })
+
+    it('does not make a full-form save fail with a stale version', async () => {
+      const { product } = await makeProduct()
+      await putComposition(product.id, 'Chou')
+      const res = await request
+        .withSession(admin)
+        .put(`/admin/products/${product.id}`)
+        .send({ name: 'Carottes bio', version: product.version })
+      expect(res.status).toBe(200)
+      expect(res.body.composition.text).toBe('Chou')
+    })
+  })
 })

@@ -5,6 +5,7 @@ import {
   paginatedSchema,
 } from '@lonestone/nzoth/server'
 import { z } from 'zod'
+import { productCompositionSchema } from './product-composition.contract'
 import { priceWindowSchema } from './product-price.contract'
 
 export const PRODUCT_SALE_MODES = ['unit', 'weight'] as const
@@ -82,6 +83,7 @@ export const productDetailSchema = productSchema
     priceHistory: z.array(priceWindowSchema),
     averageWeightGrams: z.number().int().nullish(),
     weightTolerancePercent: z.number().int().nullish(),
+    composition: productCompositionSchema.nullable(),
   })
   .meta({ title: 'CatalogProductDetail', description: 'A product with its full price history' })
 

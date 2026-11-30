@@ -18,6 +18,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
+import { ProductCompositionSection } from '@/features/catalog/components/product-composition-section'
 import {
   archiveProduct,
   productDetailQueryOptions,
@@ -153,6 +154,8 @@ export default function ProductDetailPage() {
           </Dialog>
         </div>
       </div>
+
+      <ProductCompositionSection key={product.composition?.writtenAt ?? 'none'} product={product} />
 
       <section className="space-y-2">
         <SectionTitle>{t('catalog.products.priceHistory')}</SectionTitle>

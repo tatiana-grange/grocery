@@ -319,4 +319,65 @@ describe('shopCatalogController (e2e)', () => {
     expect((await request.get('/shop/products')).status).toBe(200)
     expect((await request.get(`/shop/products/${product.id}`)).status).toBe(200)
   })
+
+  describe('composition of the week', () => {
+    const writeComposition = (id: string, text: string) =>
+      request.withSession(admin).put(`/admin/products/${id}/composition`).send({ text })
+
+    it('member-sees: the shop detail and list carry the composition text and date, never its author', async () => {
+      const { product } = await makeProduct({ name: 'Panier de saison' })
+      const written = await writeComposition(product.id, 'Carottes\nPoireaux')
+      expect(written.status).toBe(200)
+
+      const detail = await request.get(`/shop/products/${product.id}`)
+      expect(detail.status).toBe(200)
+      expect(detail.body.composition).toEqual({
+        text: 'Carottes\nPoireaux',
+        writtenAt: written.body.composition.writtenAt,
+      })
+
+      const list = await request.get('/shop/products?filter=q:like:Panier')
+      expect(list.body.data[0]).toMatchObject({ id: product.id })
+      expect(list.body.data[0].composition).toEqual({
+        text: 'Carottes\nPoireaux',
+        writtenAt: written.body.composition.writtenAt,
+      })
+
+      expect(JSON.stringify(detail.body)).not.toContain('writtenBy')
+      expect(JSON.stringify(list.body)).not.toContain('writtenBy')
+      expect(JSON.stringify(detail.body)).not.toContain('Admin')
+    })
+
+    it('reads null on a product with none, on the list and the detail', async () => {
+      const { product } = await makeProduct({ name: 'Pommes' })
+      const detail = await request.get(`/shop/products/${product.id}`)
+      expect(detail.body.composition).toBeNull()
+      const list = await request.get('/shop/products')
+      expect(list.body.data.every((p: { composition: unknown }) => p.composition === null)).toBe(
+        true,
+      )
+    })
+
+    it('reads null again once the composition is cleared', async () => {
+      const { product } = await makeProduct()
+      await writeComposition(product.id, 'Chou')
+      await request.withSession(admin).del(`/admin/products/${product.id}/composition`)
+
+      const detail = await request.get(`/shop/products/${product.id}`)
+      expect(detail.body.composition).toBeNull()
+    })
+
+    it('gives each product on the list its own composition', async () => {
+      const first = await makeProduct({ name: 'Un' })
+      const second = await makeProduct({ name: 'Deux' })
+      await writeComposition(second.product.id, 'Navets')
+
+      const list = await request.get('/shop/products')
+      const byId = new Map<string, { composition: { text: string } | null }>(
+        list.body.data.map((p: { id: string; composition: { text: string } | null }) => [p.id, p]),
+      )
+      expect(byId.get(first.product.id)?.composition).toBeNull()
+      expect(byId.get(second.product.id)?.composition?.text).toBe('Navets')
+    })
+  })
 })

@@ -8,6 +8,10 @@ import {
 } from './catalog.util'
 import { readOrderScheduleRule, nextDistribution } from './order-schedule.util'
 import type { Category as CategoryContract } from './contracts/category.contract'
+import type {
+  ProductComposition as ProductCompositionContract,
+  ShopProductComposition,
+} from './contracts/product-composition.contract'
 import type { PriceWindow } from './contracts/product-price.contract'
 import type {
   ProducerCategory as ProducerCategoryContract,
@@ -28,6 +32,7 @@ import type { Referent as ReferentContract, ReferentsList } from './contracts/re
 import type { Supplier as SupplierContract, SuppliersList } from './contracts/supplier.contract'
 import { Category } from './entities/category.entity'
 import { ProducerCategory } from './entities/producer-category.entity'
+import { ProductComposition } from './entities/product-composition.entity'
 import { ProductPrice } from './entities/product-price.entity'
 import { Product } from './entities/product.entity'
 import { Referent } from './entities/referent.entity'
@@ -185,7 +190,15 @@ export class CatalogMapper {
     }
   }
 
-  toProductDetail(product: Product): ProductDetail {
+  toProductComposition(composition: ProductComposition): ProductCompositionContract {
+    return {
+      text: composition.text,
+      writtenAt: composition.writtenAt,
+      writtenByName: composition.writtenByUser?.name ?? null,
+    }
+  }
+
+  toProductDetail(product: Product, composition: ProductComposition | null = null): ProductDetail {
     const history = product.prices.isInitialized()
       ? [...product.prices.getItems()].sort((a, b) => a.validFrom.getTime() - b.validFrom.getTime())
       : []
@@ -195,6 +208,7 @@ export class CatalogMapper {
       priceHistory: history.map((price) => this.toPriceWindow(price)),
       averageWeightGrams: product.averageWeightGrams ?? null,
       weightTolerancePercent: product.weightTolerancePercent ?? null,
+      composition: composition ? this.toProductComposition(composition) : null,
     }
   }
 
@@ -228,7 +242,16 @@ export class CatalogMapper {
    * the inventory ledger. Only the quantity crosses over — the cost price sits next to it in
    * `StockLevel` and must never reach a `@Public()` response.
    */
-  toShopProduct(product: Product, quantityOnHand = 0): ShopProduct {
+  /** Text and date only: the author is staff information and the shop is public. */
+  toShopProductComposition(composition: ProductComposition): ShopProductComposition {
+    return { text: composition.text, writtenAt: composition.writtenAt }
+  }
+
+  toShopProduct(
+    product: Product,
+    quantityOnHand = 0,
+    composition: ProductComposition | null = null,
+  ): ShopProduct {
     return {
       id: product.id,
       name: product.name,
@@ -243,12 +266,17 @@ export class CatalogMapper {
       currentPriceEur: this.currentPriceEur(product) ?? 0,
       orderingMode: product.orderingMode,
       quantityOnHand,
+      composition: composition ? this.toShopProductComposition(composition) : null,
     }
   }
 
-  toShopProductDetail(product: Product, quantityOnHand = 0): ShopProductDetail {
+  toShopProductDetail(
+    product: Product,
+    quantityOnHand = 0,
+    composition: ProductComposition | null = null,
+  ): ShopProductDetail {
     return {
-      ...this.toShopProduct(product, quantityOnHand),
+      ...this.toShopProduct(product, quantityOnHand, composition),
       description: product.description ?? null,
       barcode: product.barcode ?? null,
     }
@@ -257,10 +285,15 @@ export class CatalogMapper {
   toShopProductsList(
     { products, total, pagination }: ProductsListResult,
     quantityOnHandByProduct: ReadonlyMap<string, number> = new Map(),
+    compositionByProduct: ReadonlyMap<string, ProductComposition> = new Map(),
   ): ShopProductsList {
     return {
       data: products.map((product) =>
-        this.toShopProduct(product, quantityOnHandByProduct.get(product.id) ?? 0),
+        this.toShopProduct(
+          product,
+          quantityOnHandByProduct.get(product.id) ?? 0,
+          compositionByProduct.get(product.id) ?? null,
+        ),
       ),
       meta: {
         itemCount: total,

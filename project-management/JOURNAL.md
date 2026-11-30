@@ -5,6 +5,27 @@ task — never generated.
 
 ## 2026-11-30
 
+- Vegetable basket composition (GRO-9): built, reviewed and closed on
+  `feat/vegetable-basket-composition`.
+  - **What changed.** An admin writes the week's composition of a product, free text, on the
+    product page, and can replace or clear it. The shop's product page shows it with its date
+    ("Composition du 2 décembre"); the product card shows a mention. A product with none shows
+    nothing new.
+  - **How it works.** The composition has its own table, `productComposition`, one row per
+    product: text (trimmed, at most 1,000 characters), date and author. Its own route writes it
+    (`PUT` and `DELETE` on `admin/products/:id/composition`), so the product's version, which
+    guards the full form, never moves; the Architect ruled that a table of its own still "lives on
+    the product". Clearing deletes the row: no history, no expiry. The shop never gets the author.
+  - **On the way.** The review found two unformatted files, a hard-coded dash, a missing JSDoc
+    and two duplicated shapes; all fixed by the Mason. Three points were answered and kept.
+  - **Gates.** Lint, typecheck, build and `pnpm test` (984 API tests) green. The full browser run
+    had 246 passed and 3 failed, none on a touched screen; all three passed when rerun alone. One
+    is the known flaky accounting test; `distribution-screen.spec.ts` (seed reset answered 500)
+    and `distribution-wallet.spec.ts` are not on the flaky list. No test was edited.
+  - **Left open.** `suite-green` is not ticked until the Architect rules on the two new failures.
+    The spec's architecture line still says "lives on the product". Four retro proposals are in
+    the archived spec.
+
 - Yearly membership fee: built, reviewed and closed on `feat/yearly-membership-fee`.
   - **What changed.** The general assembly set the fee at 5 € for a single person and 10 € for a
     household, once per calendar year. The first purchase of a year that has no membership adds

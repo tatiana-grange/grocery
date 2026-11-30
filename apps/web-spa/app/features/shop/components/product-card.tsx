@@ -8,9 +8,10 @@ import {
   CardTitle,
 } from '@grocery/ui/components/primitives/card'
 import { cn } from '@grocery/ui/lib/utils'
-import { Package } from 'lucide-react'
+import { Leaf, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { formatCompositionDay } from '@/features/common/lib/composition-date'
 import { QuickAddToCart } from '@/features/cart/components/quick-add-to-cart'
 import { StockNotice } from '@/features/shop/components/stock-notice'
 import type { ShopView } from '@/features/shop/hooks/use-shop-view'
@@ -22,7 +23,7 @@ export function ProductCard({
   product: ShopProduct
   view?: ShopView
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const price = `${product.currentPriceEur.toFixed(2)} € / ${t(`catalog.pricingUnit.${product.pricingUnit}`)}`
 
   const image = product.photos[0] ? (
@@ -30,6 +31,19 @@ export function ProductCard({
   ) : (
     <Package className="size-8 text-muted-foreground" />
   )
+
+  // A mention, not an excerpt: it keeps the cards level, the text is one click away.
+  const composition = product.composition ? (
+    <p
+      className="flex items-center gap-1 text-sm text-muted-foreground"
+      data-testid="shop-product-card-composition"
+    >
+      <Leaf className="size-4 shrink-0" aria-hidden />
+      {t('shop.composition.mention', {
+        date: formatCompositionDay(product.composition.writtenAt, i18n.language),
+      })}
+    </p>
+  ) : null
 
   if (view === 'list') {
     return (
@@ -50,6 +64,7 @@ export function ProductCard({
               {product.name}
             </p>
             <p className="font-serif text-lg font-bold italic">{price}</p>
+            {composition}
           </div>
         </Link>
         <div className="w-36 shrink-0 space-y-1 sm:w-44">
@@ -83,6 +98,7 @@ export function ProductCard({
           >
             {product.name}
           </CardTitle>
+          {composition}
         </CardHeader>
         {!compact && product.labels.length > 0 && (
           <CardContent className="flex min-h-6 flex-wrap gap-1">

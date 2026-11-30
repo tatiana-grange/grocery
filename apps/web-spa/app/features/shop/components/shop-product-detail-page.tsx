@@ -8,11 +8,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { AddToCartForm } from '@/features/cart/components/add-to-cart-form'
 import { isNotFound } from '@/features/common/lib/api-error'
+import { formatCompositionDay } from '@/features/common/lib/composition-date'
 import { StockNotice } from '@/features/shop/components/stock-notice'
 import { shopProductDetailQueryOptions } from '@/features/shop/utils/shop-queries'
 
 export default function ShopProductDetailPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { productId = '' } = useParams()
 
   const {
@@ -99,6 +100,28 @@ export default function ShopProductDetailPage() {
             </p>
             <StockNotice product={product} />
           </div>
+
+          {product.composition && (
+            <div
+              className="space-y-1 rounded-lg bg-muted p-4"
+              data-testid="shop-product-composition"
+            >
+              <h2
+                className="font-serif text-lg font-semibold"
+                data-testid="shop-product-composition-date"
+              >
+                {t('shop.composition.heading', {
+                  date: formatCompositionDay(product.composition.writtenAt, i18n.language),
+                })}
+              </h2>
+              <p
+                className="text-lg whitespace-pre-line"
+                data-testid="shop-product-composition-text"
+              >
+                {product.composition.text}
+              </p>
+            </div>
+          )}
 
           {product.description && (
             <p className="text-base text-muted-foreground" data-testid="shop-product-description">

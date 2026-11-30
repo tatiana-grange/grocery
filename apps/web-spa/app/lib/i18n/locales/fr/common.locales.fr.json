@@ -373,6 +373,26 @@
       "restored": "Restauré",
       "error": "Une erreur est survenue",
       "priceUpdated": "Prix mis à jour"
+    },
+    "composition": {
+      "title": "Composition de la semaine",
+      "hint": "Ce que les membres voient sur la fiche du produit. À réécrire chaque semaine.",
+      "placeholder": "Carottes, poireaux, betteraves rouges, une botte de persil…",
+      "count": "{{count}} / {{max}}",
+      "save": "Enregistrer",
+      "clear": "Effacer",
+      "written": "Écrite le {{date}} par {{name}}",
+      "unknownAuthor": "auteur inconnu",
+      "none": "Aucune composition pour le moment.",
+      "clearConfirm": {
+        "title": "Effacer la composition ?",
+        "description": "Le texte disparaît de la boutique et ne peut pas être retrouvé.",
+        "confirm": "Effacer"
+      },
+      "toasts": {
+        "saved": "Composition enregistrée",
+        "cleared": "Composition effacée"
+      }
     }
   },
   "shop": {
@@ -425,6 +445,10 @@
     "pagination": {
       "loadMore": "Afficher plus",
       "showing": "{{shown}} sur {{total}}"
+    },
+    "composition": {
+      "heading": "Composition du {{date}}",
+      "mention": "Composition du {{date}}"
     }
   },
   "cart": {

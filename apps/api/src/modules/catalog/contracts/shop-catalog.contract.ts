@@ -5,6 +5,7 @@ import {
   paginatedSchema,
 } from '@lonestone/nzoth/server'
 import { z } from 'zod'
+import { shopProductCompositionSchema } from './product-composition.contract'
 import {
   productLabelSchema,
   productOrderingModeSchema,
@@ -61,6 +62,8 @@ export const shopProductSchema = z
      * never goes down when members order. Read it as "what arrived", not "what is left".
      */
     quantityOnHand: z.number().nonnegative(),
+    /** The week's composition, when an admin wrote one. Never carries its author. */
+    composition: shopProductCompositionSchema.nullable(),
   })
   .meta({ title: 'ShopProduct', description: 'A product as shown in the public shop list' })
 

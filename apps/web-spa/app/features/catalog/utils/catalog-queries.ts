@@ -5,9 +5,11 @@ import {
   adminCategoriesControllerUnarchive,
   adminCategoriesControllerUpdate,
   adminProductsControllerArchive,
+  adminProductsControllerClearComposition,
   adminProductsControllerCreate,
   adminProductsControllerGet,
   adminProductsControllerList,
+  adminProductsControllerSetComposition,
   adminProductsControllerSetPrice,
   adminProductsControllerUnarchive,
   adminProductsControllerUpdate,
@@ -22,6 +24,7 @@ import type {
   AdminCategoriesControllerUpdateData,
   AdminProductsControllerCreateData,
   AdminProductsControllerListData,
+  AdminProductsControllerSetCompositionData,
   AdminProductsControllerSetPriceData,
   AdminProductsControllerUpdateData,
   AdminSuppliersControllerCreateData,
@@ -134,6 +137,14 @@ export const setProductPrice = async (
   id: string,
   body: AdminProductsControllerSetPriceData['body'],
 ) => unwrap(await adminProductsControllerSetPrice({ path: { id }, body }))
+
+export const setProductComposition = async (
+  id: string,
+  body: AdminProductsControllerSetCompositionData['body'],
+) => unwrap(await adminProductsControllerSetComposition({ path: { id }, body }))
+
+export const clearProductComposition = async (id: string) =>
+  unwrap(await adminProductsControllerClearComposition({ path: { id } }))
 
 export const archiveProduct = async (id: string) =>
   unwrap(await adminProductsControllerArchive({ path: { id } }))
