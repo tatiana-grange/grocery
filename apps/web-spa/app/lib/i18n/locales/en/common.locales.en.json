@@ -131,7 +131,11 @@
       "passwordError": "Could not change the password",
       "endMembership": "End my membership",
       "endMembershipTitle": "End your membership?",
-      "endMembershipWarning": "You will be signed out and will no longer be able to order. Your history is kept."
+      "endMembershipWarning": "You will be signed out and will no longer be able to order. Your history is kept.",
+      "membershipPaid": "Membership {{year}}: paid — {{category}}, {{amount}} €",
+      "membershipPartly": "Membership {{year}}: recorded — {{category}}, {{paid}} € paid of {{expected}} €",
+      "membershipUnpaid": "Membership {{year}}: not paid yet — it will be added to your first purchase of the year",
+      "membershipRecorded": "Membership {{year}}: recorded — {{category}}"
     },
     "status": {
       "pending": "Pending",
@@ -212,15 +216,33 @@
       "method": {
         "cash": "Cash",
         "transfer": "Transfer",
-        "other": "Other"
-      }
+        "other": "Other",
+        "wallet": "Balance"
+      },
+      "notRecorded": "No membership recorded for {{year}}.",
+      "category": "Category",
+      "earlierYears": "Earlier years",
+      "yearRow": "{{year}} · {{category}} · {{paid}} / {{expected}} €",
+      "noCategory": "—",
+      "year": "Year"
     },
     "nav": {
       "section": "Management",
       "members": "Members"
     },
     "makeDistributor": "Make distributor",
-    "removeDistributor": "Remove distributor"
+    "removeDistributor": "Remove distributor",
+    "membershipAmounts": {
+      "open": "Membership amounts",
+      "title": "Membership amounts",
+      "description": "A change applies to memberships recorded after it. Years already recorded keep their amount.",
+      "household": "Household (€)",
+      "single": "Single person (€)",
+      "save": "Save",
+      "saved": "Amounts saved",
+      "error": "Could not save the amounts",
+      "invalid": "Each amount must be greater than zero."
+    }
   },
   "catalog": {
     "title": "Catalogue",
@@ -438,7 +460,10 @@
       "nextSteps": {
         "pre_order": "This order is a pre-order from the producer. You'll be told when it's ready for delivery.",
         "in_store": "This order is for items on the shelf. You can pick it up at the cooperative."
-      }
+      },
+      "membership": "Membership {{year}} ({{category}}): {{amount}} € taken from your balance.",
+      "membershipCategoryRequired": "Choose Household or Single person for the membership.",
+      "insufficientBalance": "Your balance does not cover the membership: {{amount}} € is missing. Top up your account to continue."
     },
     "toasts": {
       "added": "Added to cart",
@@ -644,7 +669,8 @@
       "empty": "No line yet.",
       "overStock": "Only {{available}} recorded in stock — selling anyway.",
       "validate": "Take payment",
-      "success": "Sold. {{amount}} charged."
+      "success": "Sold. {{amount}} charged.",
+      "successWithMembership": "Sold. {{amount}} charged, including the {{year}} membership ({{membership}})."
     },
     "waiting": {
       "preOrders": "Pre-orders to hand over",
@@ -665,7 +691,8 @@
       "nothing_handed_over": "Nothing to hand over — every line is zero.",
       "product_not_sellable": "That product cannot be sold at the table.",
       "already_reversed": "This handover has already been reversed.",
-      "cannot_reverse_reversal": "A reversal cannot itself be reversed."
+      "cannot_reverse_reversal": "A reversal cannot itself be reversed.",
+      "membership_category_required": "Choose Household or Single person for the membership."
     },
     "eur": "€{{value}}",
     "dismiss": "Cancel",
@@ -695,7 +722,8 @@
       "handover_reversal": "Handover reversed",
       "online_topup": "Online top-up",
       "payment_correction": "Payment correction",
-      "refund": "Refund"
+      "refund": "Refund",
+      "membership_fee": "Membership"
     },
     "method_": {
       "cash": "Cash",
@@ -994,6 +1022,19 @@
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} / {{pageCount}}"
+    }
+  },
+  "membership": {
+    "line": "Membership {{year}}",
+    "note": "Yearly membership: it is added to the first purchase of the year and cannot be removed.",
+    "choose": "Household or single person?",
+    "chooseRequired": "Choose Household or Single person to continue.",
+    "toChoose": "to choose",
+    "household": "Household — {{amount}} €",
+    "single": "Single person — {{amount}} €",
+    "category": {
+      "household": "Household",
+      "single": "Single person"
     }
   }
 }

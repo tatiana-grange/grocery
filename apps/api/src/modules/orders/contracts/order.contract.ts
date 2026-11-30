@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  chargedMembershipSchema,
+  membershipCategorySchema,
+} from '../../members/contracts/member.contract'
 
 export const ORDERING_MODE_CHOICES = ['pre_order', 'in_store'] as const
 export const orderingModeChoiceSchema = z.enum(ORDERING_MODE_CHOICES).meta({
@@ -62,9 +66,23 @@ export const orderDetailSchema = orderSchema
 
 export type OrderDetail = z.infer<typeof orderDetailSchema>
 
+export const checkoutInputSchema = z
+  .object({ membershipCategory: membershipCategorySchema.optional() })
+  .default({})
+  .meta({
+    title: 'CheckoutInput',
+    description:
+      'Needed only when the cart shows the yearly membership as due: the category chosen. ' +
+      'Sent when the year is already covered, it is ignored.',
+    examples: [{ membershipCategory: 'single' }],
+  })
+
+export type CheckoutInput = z.infer<typeof checkoutInputSchema>
+
 export const checkoutResultSchema = z
   .object({
     orders: z.array(orderDetailSchema),
+    membership: chargedMembershipSchema.nullish(),
     droppedLines: z.array(
       z.object({ productName: z.string(), reasonCode: cartLineInvalidReasonCodeSchema }),
     ),
@@ -74,7 +92,8 @@ export const checkoutResultSchema = z
     description:
       'One order per ordering type present in the cart. droppedLines lists products removed ' +
       'from checkout because they became unorderable (archived, or no longer offering the ' +
-      "cart line's ordering mode) since they were added.",
+      "cart line's ordering mode) since they were added. membership is the yearly membership " +
+      'taken from the wallet with this checkout, null when the year was already covered.',
   })
 
 export type CheckoutResult = z.infer<typeof checkoutResultSchema>

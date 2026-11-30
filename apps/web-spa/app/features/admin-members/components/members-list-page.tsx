@@ -33,6 +33,7 @@ import {
   membersListQueryOptions,
 } from '@/features/admin-members/utils/admin-members-queries'
 import { MemberFeeBadge } from '@/features/admin-members/components/member-fee-badge'
+import { MembershipAmountsDialog } from '@/features/admin-members/components/membership-amounts-dialog'
 import { MemberStatusBadge } from '@/features/admin-members/components/member-status-badge'
 import { BackOfficePageHead } from '@/features/common/components/back-office-page-head'
 import { BackOfficeTableFrame } from '@/features/common/components/back-office-table-frame'
@@ -68,7 +69,12 @@ export default function MembersListPage() {
       <BackOfficePageHead
         title={t('adminMembers.title')}
         description={t('adminMembers.subtitle')}
-        actions={<CreateMemberDialog />}
+        actions={
+          <>
+            <MembershipAmountsDialog />
+            <CreateMemberDialog />
+          </>
+        }
       />
 
       <div className="flex flex-wrap items-center gap-4">

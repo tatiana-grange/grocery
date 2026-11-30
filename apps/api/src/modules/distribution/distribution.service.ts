@@ -9,6 +9,11 @@ import { User } from '../auth/auth.entity'
 import { buildSearchFilter } from '../db/search.util'
 import { InventoryService } from '../inventory/inventory.service'
 import { Member } from '../members/entities/member.entity'
+import {
+  MembershipYearService,
+  type DueMembership,
+  type MembershipDueStatus,
+} from '../members/membership-year.service'
 import { Order } from '../orders/entities/order.entity'
 import { PurchaseGuard } from '../wallet/purchase-guard'
 import { WalletService } from '../wallet/wallet.service'
@@ -41,6 +46,8 @@ export interface MemberSearchRow {
 export interface HandoverResult {
   handover: Handover
   balanceAfterCents: number
+  /** The yearly membership an express sale took, null when the year was covered. */
+  membership?: DueMembership | null
 }
 
 export interface SellableProduct {
@@ -62,6 +69,8 @@ export interface MemberScreen {
   stockByProduct: Map<string, number>
   /** Lines an earlier, un-reversed handover already covered — shown, never handed again. */
   settledOrderLineIds: Set<string>
+  /** Whether the yearly membership is due with the next express sale, and the two amounts. */
+  membership: MembershipDueStatus
 }
 
 @Injectable()
@@ -71,6 +80,7 @@ export class DistributionService {
     private readonly wallet: WalletService,
     private readonly inventory: InventoryService,
     private readonly guard: PurchaseGuard,
+    private readonly membershipYear: MembershipYearService,
   ) {}
 
   /** Members matching a name or membership number, with what each has waiting (FR-001). */
@@ -140,6 +150,7 @@ export class DistributionService {
         this.em,
         orders.map((order) => order.id),
       ),
+      membership: await this.membershipYear.readDueStatus(member.id),
     }
   }
 
@@ -396,6 +407,10 @@ export class DistributionService {
    *
    * Everything then runs through the same guarded path as a planned handover: same member
    * lock, same balance refusal, same stock and wallet writes.
+   *
+   * The first direct purchase of the Paris year also carries the membership: the category is
+   * required, the balance must cover the products and the fee together, and the fee movement,
+   * the year and its payment are written with the sale.
    */
   async createExpressOrder(
     memberId: string,
@@ -471,7 +486,16 @@ export class DistributionService {
       }
 
       const totalCents = handoverTotalCents(priced)
-      const balanceCents = await this.guard.assertCounterPurchase(em, member.id, totalCents)
+      const due = await this.membershipYear.resolveDue(em, {
+        memberId: member.id,
+        category: input.membershipCategory,
+      })
+      const feeCents = due?.amountCents ?? 0
+      const balanceCents = await this.guard.assertCounterPurchase(
+        em,
+        member.id,
+        totalCents + feeCents,
+      )
 
       const handover = new Handover()
       handover.order = order
@@ -513,12 +537,14 @@ export class DistributionService {
         recordedByUserId,
       })
 
+      if (due) this.membershipYear.recordWalletPayment(em, due, recordedByUserId)
+
       // An express order is created and settled in the same breath.
       order.status = 'handed_over'
 
       await em.flush()
       await em.populate(handover, ['recordedByUser', 'lines', 'lines.orderLine'])
-      return { handover, balanceAfterCents: balanceCents - totalCents }
+      return { handover, balanceAfterCents: balanceCents - totalCents - feeCents, membership: due }
     })
   }
 

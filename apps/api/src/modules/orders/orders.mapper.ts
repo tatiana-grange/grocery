@@ -7,6 +7,8 @@ import {
   selectionUnitFor,
 } from '../catalog/catalog.util'
 import type { Product } from '../catalog/entities/product.entity'
+import { MembershipMapper } from '../members/membership.mapper'
+import type { MembershipDueStatus } from '../members/membership-year.service'
 import { checkLineValidity } from './cart-line-validity.util'
 import type { Cart as CartContract, CartLine as CartLineContract } from './contracts/cart.contract'
 import type {
@@ -59,6 +61,7 @@ export class OrdersMapper {
    */
   toCart(
     cart: Cart,
+    membership: MembershipDueStatus,
     quantityOnHandByProduct: ReadonlyMap<string, number> = new Map(),
   ): CartContract {
     const lines = cart.lines.isInitialized() ? [...cart.lines.getItems()] : []
@@ -73,6 +76,7 @@ export class OrdersMapper {
       id: cart.id,
       lines: mappedLines,
       totalEur: Math.round(totalEur * 100) / 100,
+      membership: MembershipMapper.toMembershipDue(membership),
       version: cart.version,
     }
   }
@@ -110,6 +114,9 @@ export class OrdersMapper {
   toCheckoutResult(result: CheckoutResult): CheckoutResultContract {
     return {
       orders: result.orders.map((order) => this.toOrderDetail(order)),
+      membership: result.membership
+        ? MembershipMapper.toChargedMembership(result.membership)
+        : null,
       droppedLines: result.droppedLines,
     }
   }

@@ -10,12 +10,14 @@ import {
   createSessionFromUser,
   type TestRequest,
 } from '../../../test/helpers/test-auth.helper'
+import { parisYear } from '../../../common/paris-time.util'
 import { createProductData } from '../../catalog/catalog.factory'
 import { CatalogModule } from '../../catalog/catalog.module'
 import { Product } from '../../catalog/entities/product.entity'
 import { StockMovement } from '../../inventory/entities/stock-movement.entity'
 import { InventoryModule } from '../../inventory/inventory.module'
 import { Member } from '../../members/entities/member.entity'
+import { MembershipFee } from '../../members/entities/membership-fee.entity'
 import { createMemberData } from '../../members/members.factory'
 import { OrderLine } from '../../orders/entities/order-line.entity'
 import { Order } from '../../orders/entities/order.entity'
@@ -1405,6 +1407,134 @@ describe('distributionController (e2e)', () => {
       })
       expect(user.role).toBe('member,distributor')
       expect(user.role).not.toContain('admin')
+    })
+  })
+
+  describe('express orders: the yearly membership', () => {
+    const year = parisYear(new Date())
+
+    /** An active member with no membership for the year and `balanceCents` on the wallet. */
+    async function makeNewcomer(balanceCents: number) {
+      const { member } = await createMemberData(em, {
+        user: { name: 'Nina Newcomer', email: uniqueEmail('newcomer') },
+        roles: ['member'],
+        status: 'active',
+        withCurrentMembership: false,
+      })
+      if (balanceCents > 0) await credit(member, balanceCents)
+      return member
+    }
+
+    async function sellTwoHoneys(memberId: string, productId: string, membershipCategory?: string) {
+      return request
+        .withSession(distributor)
+        .post(`/distribution/members/${memberId}/express-orders`)
+        .send({ lines: [{ productId, quantity: 2 }], membershipCategory })
+    }
+
+    async function stockedHoney() {
+      const product = await makeProduct('Honey')
+      await addStock(product, 25)
+      return product
+    }
+
+    it('an express sale for a member with no membership this year is refused membership_category_required', async () => {
+      const member = await makeNewcomer(6000)
+      const product = await stockedHoney()
+
+      const res = await sellTwoHoneys(member.id, product.id)
+
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('membership_category_required')
+      em.clear()
+      expect(await em.count(Order, { member: member.id })).toBe(0)
+      expect(await em.count(MembershipFee, { member: member.id })).toBe(0)
+    })
+
+    it('the member screen says the membership is due, with both amounts', async () => {
+      const member = await makeNewcomer(0)
+      const covered = await makeMember('Cora Covered')
+
+      const due = await request.withSession(distributor).get(`/distribution/members/${member.id}`)
+      const notDue = await request
+        .withSession(distributor)
+        .get(`/distribution/members/${covered.id}`)
+
+      expect(due.body.membership).toEqual({ year, isDue: true, householdEur: 10, singleEur: 5 })
+      expect(notDue.body.membership).toMatchObject({ year, isDue: false })
+    })
+
+    it('refuses with the shortfall when the balance covers the products but not the products and the fee, and writes nothing', async () => {
+      const member = await makeNewcomer(700)
+      const product = await stockedHoney()
+
+      const res = await sellTwoHoneys(member.id, product.id, 'single')
+
+      expect(res.status).toBe(409)
+      expect(res.body).toMatchObject({
+        code: 'insufficient_balance',
+        shortfallEur: 4,
+        balanceEur: 7,
+        totalEur: 11,
+      })
+      em.clear()
+      expect(await em.count(Order, { member: member.id })).toBe(0)
+      expect(await em.count(Handover, { member: member.id })).toBe(0)
+      expect(await em.count(MembershipFee, { member: member.id })).toBe(0)
+      expect(await em.count(WalletEntry, { member: member.id })).toBe(1) // only the credit
+    })
+
+    it('debits the products and the fee, and answers with the fee and the balance after both', async () => {
+      const member = await makeNewcomer(2000)
+      const product = await stockedHoney()
+
+      const res = await sellTwoHoneys(member.id, product.id, 'household')
+
+      expect(res.status).toBe(201)
+      expect(res.body.totalEur).toBe(6)
+      expect(res.body.membershipFee).toEqual({ year, category: 'household', amountEur: 10 })
+      expect(res.body.balanceAfterEur).toBe(4)
+      em.clear()
+      const entries = await em.find(WalletEntry, { member: member.id }, { orderBy: { id: 'asc' } })
+      const byReason = new Map(entries.map((entry) => [entry.reason, entry.amountCents]))
+      expect(byReason.get('handover_charge')).toBe(-600)
+      expect(byReason.get('membership_fee')).toBe(-1000)
+      const fee = await em.findOneOrFail(MembershipFee, { member: member.id })
+      expect(fee).toMatchObject({ year, category: 'household', expectedAmountCents: 1000 })
+    })
+
+    it('carries nothing on the next sale of the year', async () => {
+      const member = await makeNewcomer(3000)
+      const product = await stockedHoney()
+      await sellTwoHoneys(member.id, product.id, 'single')
+
+      const second = await sellTwoHoneys(member.id, product.id)
+
+      expect(second.status).toBe(201)
+      expect(second.body.membershipFee ?? null).toBeNull()
+      expect(second.body.balanceAfterEur).toBe(30 - 5 - 6 - 6)
+      em.clear()
+      expect(await em.count(WalletEntry, { member: member.id, reason: 'membership_fee' })).toBe(1)
+    })
+
+    it('reversing the sale credits only the products, and the year stays covered', async () => {
+      const member = await makeNewcomer(2000)
+      const product = await stockedHoney()
+      const sale = await sellTwoHoneys(member.id, product.id, 'household')
+
+      const reversal = await request
+        .withSession(distributor)
+        .post(`/distribution/handovers/${sale.body.id}/reversal`)
+        .send({ note: 'Wrong member' })
+
+      expect(reversal.status).toBe(201)
+      expect(reversal.body.balanceAfterEur).toBe(10)
+      em.clear()
+      expect(await em.count(MembershipFee, { member: member.id, year })).toBe(1)
+      expect(await em.count(WalletEntry, { member: member.id, reason: 'membership_fee' })).toBe(1)
+      const next = await sellTwoHoneys(member.id, product.id)
+      expect(next.status).toBe(201)
+      expect(next.body.membershipFee ?? null).toBeNull()
     })
   })
 })

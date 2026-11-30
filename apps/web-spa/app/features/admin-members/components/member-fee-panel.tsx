@@ -1,4 +1,4 @@
-import type { MemberDetail } from '@grocery/openapi-generator/client/types.gen'
+import { MembershipCategory, type MemberDetail } from '@grocery/openapi-generator/client/types.gen'
 import { SectionTitle } from '@grocery/ui/components/app'
 import { Button } from '@grocery/ui/components/primitives/button'
 import {
@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MemberFeeBadge } from '@/features/admin-members/components/member-fee-badge'
+import { MemberMembershipYears } from '@/features/admin-members/components/member-membership-years'
 import {
   feePaymentsQueryOptions,
   recordFeePayment,
@@ -31,6 +32,13 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
   const [expectedEur, setExpectedEur] = useState((member.fee.expectedAmountCents / 100).toString())
   const [amountEur, setAmountEur] = useState('')
   const [method, setMethod] = useState<'cash' | 'transfer' | 'other'>('cash')
+  const [category, setCategory] = useState<MembershipCategory | undefined>()
+  const isRecorded = member.fee.isRecorded
+  // The year the dialog records for: the current one unless the admin types another.
+  const [yearText, setYearText] = useState(member.fee.year.toString())
+  const year = Number(yearText)
+  const isYearValid = Number.isInteger(year) && year >= 2020
+  const isYearRecorded = member.memberships.some((membership) => membership.year === year)
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-members'] })
@@ -56,10 +64,14 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
         amountCents: Math.round(Number(amountEur) * 100),
         method,
         paidAt: new Date().toISOString(),
+        year,
+        category: isYearRecorded ? undefined : category,
       }),
     onSuccess: () => {
       toast.success(t('adminMembers.fee.recorded'))
       setAmountEur('')
+      setCategory(undefined)
+      setYearText(member.fee.year.toString())
       invalidate()
     },
     onError: () => toast.error(t('adminMembers.toasts.error')),
@@ -76,36 +88,45 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
       </div>
 
       <p className="text-base" data-testid="member-fee-summary">
-        {(member.fee.paidAmountCents / 100).toFixed(2)} /{' '}
-        {(member.fee.expectedAmountCents / 100).toFixed(2)} €
+        {isRecorded ? (
+          <>
+            {(member.fee.paidAmountCents / 100).toFixed(2)} /{' '}
+            {(member.fee.expectedAmountCents / 100).toFixed(2)} €
+            {member.fee.category ? ` · ${t(`membership.category.${member.fee.category}`)}` : ''}
+          </>
+        ) : (
+          t('adminMembers.fee.notRecorded', { year: member.fee.year })
+        )}
       </p>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="space-y-1">
-          <span className="text-sm font-semibold text-muted-foreground">
-            {t('adminMembers.fee.expected')}
-          </span>
-          <Input
-            type="number"
-            step="0.01"
-            className="w-28"
-            data-testid="member-fee-expected"
-            value={expectedEur}
-            onChange={(event) => setExpectedEur(event.target.value)}
-          />
-        </label>
-        <Button
-          size="sm"
-          variant="outline"
-          data-testid="member-fee-save"
-          disabled={
-            !Number.isFinite(Number(expectedEur)) || Number(expectedEur) < 0 || setFee.isPending
-          }
-          onClick={() => setFee.mutate()}
-        >
-          {t('catalog.save')}
-        </Button>
-      </div>
+      {isRecorded && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="space-y-1">
+            <span className="text-sm font-semibold text-muted-foreground">
+              {t('adminMembers.fee.expected')}
+            </span>
+            <Input
+              type="number"
+              step="0.01"
+              className="w-28"
+              data-testid="member-fee-expected"
+              value={expectedEur}
+              onChange={(event) => setExpectedEur(event.target.value)}
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="member-fee-save"
+            disabled={
+              !Number.isFinite(Number(expectedEur)) || Number(expectedEur) < 0 || setFee.isPending
+            }
+            onClick={() => setFee.mutate()}
+          >
+            {t('catalog.save')}
+          </Button>
+        </div>
+      )}
 
       <Dialog>
         <DialogTrigger render={<Button size="sm" data-testid="member-fee-record-open" />}>
@@ -123,6 +144,36 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
             value={amountEur}
             onChange={(event) => setAmountEur(event.target.value)}
           />
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold text-muted-foreground">
+              {t('adminMembers.fee.year')}
+            </span>
+            <Input
+              type="number"
+              step="1"
+              min="2020"
+              className="w-28"
+              data-testid="member-fee-year"
+              value={yearText}
+              onChange={(event) => setYearText(event.target.value)}
+            />
+          </label>
+          {!isYearRecorded && (
+            <div className="space-y-1">
+              <span className="text-sm font-semibold text-muted-foreground">
+                {t('adminMembers.fee.category')}
+              </span>
+              <SegmentedControl
+                value={category ?? []}
+                onChange={setCategory}
+                options={Object.values(MembershipCategory).map((option) => ({
+                  value: option,
+                  label: t(`membership.category.${option}`),
+                  testId: `member-fee-category-${option}`,
+                }))}
+              />
+            </div>
+          )}
           <SegmentedControl
             value={method}
             onChange={setMethod}
@@ -133,16 +184,22 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
           />
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>{t('common.cancel')}</DialogClose>
-            <DialogClose
-              render={<Button variant="outline" />}
-              disabled={!Number(amountEur)}
-              onClick={() => pay.mutate('adjustment')}
-            >
-              {t('adminMembers.fee.adjustment')}
-            </DialogClose>
+            {isYearRecorded && (
+              <DialogClose
+                render={<Button variant="outline" />}
+                disabled={!Number(amountEur) || !isYearValid}
+                onClick={() => pay.mutate('adjustment')}
+              >
+                {t('adminMembers.fee.adjustment')}
+              </DialogClose>
+            )}
             <DialogClose
               render={<Button data-testid="member-fee-record-confirm" />}
-              disabled={!(Number(amountEur) > 0)}
+              disabled={
+                !(Number(amountEur) > 0) ||
+                !isYearValid ||
+                (!isYearRecorded && category === undefined)
+              }
               onClick={() => pay.mutate('payment')}
             >
               {t('adminMembers.fee.record')}
@@ -167,6 +224,8 @@ export function MemberFeePanel({ member }: { member: MemberDetail }) {
           ))}
         </ul>
       )}
+
+      <MemberMembershipYears member={member} />
     </section>
   )
 }

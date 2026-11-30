@@ -128,42 +128,6 @@ export const zCorrectPaymentInput = z.object({
 });
 
 /**
- * RecordHandoverInput
- *
- * What was actually handed over. Lines left out stay outstanding for a later distribution.
- */
-export const zRecordHandoverInput = z.object({
-    version: z.int().gte(-9007199254740991).lte(9007199254740991),
-    lines: z.array(z.object({
-        orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        handedQuantity: z.number().gte(0)
-    })).min(1),
-    note: z.optional(z.string().max(500))
-});
-
-/**
- * CreateExpressOrderInput
- *
- * Built at the table and sent once. Nothing is persisted before this call (FR-016).
- */
-export const zCreateExpressOrderInput = z.object({
-    lines: z.array(z.object({
-        productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        quantity: z.number().gt(0)
-    })).min(1),
-    note: z.optional(z.string().max(500))
-});
-
-/**
- * ReverseHandoverInput
- *
- * The reason for the correction, kept with the reversing entry (FR-029).
- */
-export const zReverseHandoverInput = z.object({
-    note: z.string().min(1).max(500)
-});
-
-/**
  * MemberValidation
  *
  * Validate a pending member (moves them to active) or reject them with a reason
@@ -211,16 +175,6 @@ export const zUpdateMemberProfile = z.object({
 });
 
 /**
- * SetMembershipFee
- *
- * Set the expected membership fee for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409.
- */
-export const zSetMembershipFee = z.object({
-    expectedAmountCents: z.int().gte(0).lte(9007199254740991),
-    version: z.int().gte(-9007199254740991).lte(9007199254740991)
-});
-
-/**
  * TerminateMember
  *
  * Terminate a member with a reason (admin action)
@@ -255,6 +209,39 @@ export const zSelfTerminate = z.object({
  */
 export const zMembershipIntake = z.object({
     open: z.boolean()
+});
+
+/**
+ * MembershipFeeAmounts
+ *
+ * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+ */
+export const zMembershipFeeAmounts = z.object({
+    householdAmountCents: z.int().gt(0).lte(9007199254740991),
+    singleAmountCents: z.int().gt(0).lte(9007199254740991)
+});
+
+/**
+ * RecordHandoverInput
+ *
+ * What was actually handed over. Lines left out stay outstanding for a later distribution.
+ */
+export const zRecordHandoverInput = z.object({
+    version: z.int().gte(-9007199254740991).lte(9007199254740991),
+    lines: z.array(z.object({
+        orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        handedQuantity: z.number().gte(0)
+    })).min(1),
+    note: z.optional(z.string().max(500))
+});
+
+/**
+ * ReverseHandoverInput
+ *
+ * The reason for the correction, kept with the reversing entry (FR-029).
+ */
+export const zReverseHandoverInput = z.object({
+    note: z.string().min(1).max(500)
 });
 
 /**
@@ -1309,7 +1296,8 @@ export const zWalletEntryList = z.object({
             'handover_reversal',
             'online_topup',
             'payment_correction',
-            'refund'
+            'refund',
+            'membership_fee'
         ]),
         paymentMethod: z.optional(z.union([
             z.enum([
@@ -1368,7 +1356,7 @@ export const zWallet = z.object({
 /**
  * WalletEntryReason
  *
- * Why the money moved. handover_charge, payment_correction and refund are negative; the others are positive. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
+ * Why the money moved. handover_charge, payment_correction, refund and membership_fee are negative; the others are positive. membership_fee is the yearly membership taken from the wallet by a purchase. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
  */
 export const zWalletEntryReason = z.enum([
     'handover_charge',
@@ -1376,7 +1364,8 @@ export const zWalletEntryReason = z.enum([
     'handover_reversal',
     'online_topup',
     'payment_correction',
-    'refund'
+    'refund',
+    'membership_fee'
 ]);
 
 /**
@@ -1422,272 +1411,6 @@ export const zWalletEntry = z.object({
         z.null()
     ])),
     createdAt: z.string()
-});
-
-/**
- * DistributionMemberSummary
- *
- * One member as the distribution table sees them in a search result
- */
-export const zDistributionMemberSummary = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    membershipNumber: z.string(),
-    name: z.string(),
-    status: z.enum([
-        'pending',
-        'active',
-        'rejected',
-        'terminated'
-    ]),
-    balanceEur: z.number(),
-    outstandingOrderCount: z.int().gte(0).lte(9007199254740991)
-});
-
-/**
- * DistributionMemberList
- */
-export const zDistributionMemberList = z.object({
-    data: z.array(zDistributionMemberSummary),
-    meta: z.object({
-        offset: z.number(),
-        pageSize: z.number(),
-        itemCount: z.number(),
-        hasMore: z.boolean()
-    })
-});
-
-/**
- * MemberStatus
- *
- * Lifecycle status of a cooperative member
- */
-export const zMemberStatus = z.enum([
-    'pending',
-    'active',
-    'rejected',
-    'terminated'
-]);
-
-/**
- * DistributionOrder
- */
-export const zDistributionOrder = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    orderingMode: z.enum(['pre_order', 'in_store']),
-    placedAt: z.string(),
-    totalEur: z.number().gte(0),
-    isReady: z.boolean(),
-    hasHandableLine: z.boolean(),
-    version: z.int().gte(-9007199254740991).lte(9007199254740991),
-    lines: z.array(z.object({
-        orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        productName: z.string(),
-        saleMode: z.enum(['unit', 'weight']),
-        selectionUnit: z.optional(z.union([
-            z.enum(['g', 'kg']),
-            z.null()
-        ])),
-        quantityStepGrams: z.optional(z.union([
-            z.int().gte(-9007199254740991).lte(9007199254740991),
-            z.null()
-        ])),
-        orderedQuantity: z.number(),
-        availableQuantity: z.number(),
-        unitPriceEur: z.number().gte(0),
-        lineTotalEur: z.number().gte(0),
-        isReady: z.boolean(),
-        notReadyReason: z.optional(z.union([
-            z.enum(['awaiting_reception']),
-            z.null()
-        ])),
-        isHandedOver: z.boolean()
-    }))
-});
-
-/**
- * DistributionMemberScreen
- *
- * One member’s outstanding orders, balance and status — the whole table screen in one call. A member with nothing outstanding returns an empty order list, not a 404.
- */
-export const zDistributionMemberScreen = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    membershipNumber: z.string(),
-    name: z.string(),
-    status: zMemberStatus,
-    balanceEur: z.number(),
-    outstandingOrderCount: z.int().gte(0).lte(9007199254740991),
-    orders: z.array(zDistributionOrder)
-});
-
-/**
- * OrderingModeChoice
- *
- * One concrete ordering type — never "both". Types a cart line and an order. A product that supports "both" is resolved to one of these when the member adds it to the cart.
- */
-export const zOrderingModeChoice = z.enum(['pre_order', 'in_store']);
-
-/**
- * AddCartLine
- *
- * quantity is a piece count (integer) for a unit-sale product, or kilograms (up to 3 decimals) for a by-weight product
- */
-export const zAddCartLine = z.object({
-    productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    orderingMode: zOrderingModeChoice,
-    quantity: z.number().gt(0)
-});
-
-/**
- * DistributionLine
- */
-export const zDistributionLine = z.object({
-    orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    productName: z.string(),
-    saleMode: zProductSaleMode,
-    selectionUnit: z.optional(z.union([
-        z.enum(['g', 'kg']),
-        z.null()
-    ])),
-    quantityStepGrams: z.optional(z.union([
-        z.int().gte(-9007199254740991).lte(9007199254740991),
-        z.null()
-    ])),
-    orderedQuantity: z.number(),
-    availableQuantity: z.number(),
-    unitPriceEur: z.number().gte(0),
-    lineTotalEur: z.number().gte(0),
-    isReady: z.boolean(),
-    notReadyReason: z.optional(z.union([
-        z.enum(['awaiting_reception']),
-        z.null()
-    ])),
-    isHandedOver: z.boolean()
-});
-
-/**
- * HandoverKind
- *
- * handover is goods going out; reversal is the row that undoes one. A reversal never edits the handover it undoes — it points at it.
- */
-export const zHandoverKind = z.enum(['handover', 'reversal']);
-
-/**
- * HandoverLine
- *
- * One product actually given, written once
- */
-export const zHandoverLine = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    productName: z.string(),
-    orderedQuantity: z.number(),
-    handedQuantity: z.number(),
-    differenceQuantity: z.number(),
-    unitPriceEur: z.number().gte(0),
-    lineTotalEur: z.number()
-});
-
-/**
- * Handover
- *
- * A record of goods physically given to a member at a point in time
- */
-export const zHandover = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    orderId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    kind: zHandoverKind,
-    totalEur: z.number(),
-    reversesHandoverId: z.optional(z.union([
-        z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        z.null()
-    ])),
-    isReversed: z.boolean(),
-    recordedBy: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    note: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    createdAt: z.string(),
-    lines: z.array(zHandoverLine),
-    balanceAfterEur: z.number()
-});
-
-/**
- * DistributionProduct
- *
- * A product a staffer can sell at the table, with its price and current stock
- */
-export const zDistributionProduct = z.object({
-    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    name: z.string(),
-    barcode: z.optional(z.union([
-        z.string(),
-        z.null()
-    ])),
-    saleMode: z.enum(['unit', 'weight']),
-    selectionUnit: z.optional(z.union([
-        z.enum(['g', 'kg']),
-        z.null()
-    ])),
-    quantityStepGrams: z.optional(z.union([
-        z.int().gte(-9007199254740991).lte(9007199254740991),
-        z.null()
-    ])),
-    unitPriceEur: z.number().gte(0),
-    quantityOnHand: z.number()
-});
-
-/**
- * DistributionProductList
- */
-export const zDistributionProductList = z.object({
-    data: z.array(zDistributionProduct),
-    meta: z.object({
-        offset: z.number(),
-        pageSize: z.number(),
-        itemCount: z.number(),
-        hasMore: z.boolean()
-    })
-});
-
-/**
- * WaitingOrder
- *
- * One order still waiting to be handed over
- */
-export const zWaitingOrder = z.object({
-    orderId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-    member: z.object({
-        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        membershipNumber: z.string(),
-        name: z.string()
-    }),
-    orderingMode: z.enum(['pre_order', 'in_store']),
-    placedAt: z.string(),
-    totalEur: z.number().gte(0),
-    lineCount: z.int().gt(0).lte(9007199254740991),
-    isReady: z.boolean()
-});
-
-/**
- * WaitingOrderList
- *
- * Orders still to hand over. A fully handed-over order leaves this list.
- */
-export const zWaitingOrderList = z.object({
-    data: z.array(zWaitingOrder),
-    meta: z.object({
-        offset: z.number(),
-        pageSize: z.number(),
-        itemCount: z.number(),
-        hasMore: z.boolean()
-    })
 });
 
 /**
@@ -1740,6 +1463,18 @@ export const zMembersList = z.object({
         hasMore: z.boolean()
     })
 });
+
+/**
+ * MemberStatus
+ *
+ * Lifecycle status of a cooperative member
+ */
+export const zMemberStatus = z.enum([
+    'pending',
+    'active',
+    'rejected',
+    'terminated'
+]);
 
 /**
  * UserRole
@@ -1863,9 +1598,15 @@ export const zMemberProfile = z.object({
 /**
  * FeeSummary
  *
- * Membership-fee expectation, total paid, and derived state
+ * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
  */
 export const zFeeSummary = z.object({
+    year: z.int().gte(-9007199254740991).lte(9007199254740991),
+    category: z.optional(z.union([
+        z.enum(['household', 'single']),
+        z.null()
+    ])),
+    isRecorded: z.boolean(),
     expectedAmountCents: z.int().gte(0).lte(9007199254740991),
     paidAmountCents: z.int().gte(-9007199254740991).lte(9007199254740991),
     state: z.enum([
@@ -1919,7 +1660,8 @@ export const zMemberPayment = z.object({
     method: z.enum([
         'cash',
         'transfer',
-        'other'
+        'other',
+        'wallet'
     ]),
     paidAt: z.string(),
     note: z.optional(z.union([
@@ -1928,6 +1670,63 @@ export const zMemberPayment = z.object({
     ])),
     recordedByName: z.string(),
     createdAt: z.string()
+});
+
+/**
+ * MembershipPaymentKind
+ *
+ * A correction is recorded as an "adjustment" row, never by editing a payment
+ */
+export const zMembershipPaymentKind = z.enum(['payment', 'adjustment']);
+
+/**
+ * MembershipPaymentMethod
+ *
+ * How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet by a purchase.
+ */
+export const zMembershipPaymentMethod = z.enum([
+    'cash',
+    'transfer',
+    'other',
+    'wallet'
+]);
+
+/**
+ * MembershipYear
+ *
+ * The membership of one calendar year, with the payments recorded against it
+ */
+export const zMembershipYear = z.object({
+    year: z.int().gte(-9007199254740991).lte(9007199254740991),
+    category: z.optional(z.union([
+        z.enum(['household', 'single']),
+        z.null()
+    ])),
+    expectedAmountCents: z.int().gte(0).lte(9007199254740991),
+    paidAmountCents: z.int().gte(-9007199254740991).lte(9007199254740991),
+    state: z.enum([
+        'unpaid',
+        'partly_paid',
+        'paid'
+    ]),
+    payments: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        kind: z.enum(['payment', 'adjustment']),
+        amountCents: z.int().gte(-9007199254740991).lte(9007199254740991),
+        method: z.enum([
+            'cash',
+            'transfer',
+            'other',
+            'wallet'
+        ]),
+        paidAt: z.string(),
+        note: z.optional(z.union([
+            z.string(),
+            z.null()
+        ])),
+        recordedByName: z.string(),
+        createdAt: z.string()
+    }))
 });
 
 /**
@@ -1950,47 +1749,14 @@ export const zMemberDetail = z.object({
     ])),
     version: z.int().gte(-9007199254740991).lte(9007199254740991),
     statusHistory: z.array(zMemberStatusChange),
-    payments: z.array(zMemberPayment)
-});
-
-/**
- * MembershipPaymentKind
- *
- * A correction is recorded as an "adjustment" row, never by editing a payment
- */
-export const zMembershipPaymentKind = z.enum(['payment', 'adjustment']);
-
-/**
- * MembershipPaymentMethod
- *
- * How a membership-fee payment was made ("online" is reserved for lot 5)
- */
-export const zMembershipPaymentMethod = z.enum([
-    'cash',
-    'transfer',
-    'other'
-]);
-
-/**
- * RecordFeePayment
- *
- * Record a membership-fee payment (positive) or an adjustment (any non-zero)
- */
-export const zRecordFeePayment = z.object({
-    kind: zMembershipPaymentKind,
-    amountCents: z.int().gte(-9007199254740991).lte(9007199254740991),
-    method: zMembershipPaymentMethod,
-    paidAt: z.string(),
-    note: z.optional(z.union([
-        z.string(),
-        z.null()
-    ]))
+    payments: z.array(zMemberPayment),
+    memberships: z.array(zMembershipYear)
 });
 
 /**
  * FeePaymentsList
  *
- * All recorded payments and adjustments against a member’s fee
+ * All recorded payments and adjustments against a member’s membership of a year
  */
 export const zFeePaymentsList = z.array(zMemberPayment);
 
@@ -2013,6 +1779,281 @@ export const zMemberSelf = z.object({
         z.null()
     ])),
     version: z.int().gte(-9007199254740991).lte(9007199254740991)
+});
+
+/**
+ * DistributionMemberSummary
+ *
+ * One member as the distribution table sees them in a search result
+ */
+export const zDistributionMemberSummary = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    membershipNumber: z.string(),
+    name: z.string(),
+    status: z.enum([
+        'pending',
+        'active',
+        'rejected',
+        'terminated'
+    ]),
+    balanceEur: z.number(),
+    outstandingOrderCount: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
+ * DistributionMemberList
+ */
+export const zDistributionMemberList = z.object({
+    data: z.array(zDistributionMemberSummary),
+    meta: z.object({
+        offset: z.number(),
+        pageSize: z.number(),
+        itemCount: z.number(),
+        hasMore: z.boolean()
+    })
+});
+
+/**
+ * DistributionOrder
+ */
+export const zDistributionOrder = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    orderingMode: z.enum(['pre_order', 'in_store']),
+    placedAt: z.string(),
+    totalEur: z.number().gte(0),
+    isReady: z.boolean(),
+    hasHandableLine: z.boolean(),
+    version: z.int().gte(-9007199254740991).lte(9007199254740991),
+    lines: z.array(z.object({
+        orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        productName: z.string(),
+        saleMode: z.enum(['unit', 'weight']),
+        selectionUnit: z.optional(z.union([
+            z.enum(['g', 'kg']),
+            z.null()
+        ])),
+        quantityStepGrams: z.optional(z.union([
+            z.int().gte(-9007199254740991).lte(9007199254740991),
+            z.null()
+        ])),
+        orderedQuantity: z.number(),
+        availableQuantity: z.number(),
+        unitPriceEur: z.number().gte(0),
+        lineTotalEur: z.number().gte(0),
+        isReady: z.boolean(),
+        notReadyReason: z.optional(z.union([
+            z.enum(['awaiting_reception']),
+            z.null()
+        ])),
+        isHandedOver: z.boolean()
+    }))
+});
+
+/**
+ * OrderingModeChoice
+ *
+ * One concrete ordering type — never "both". Types a cart line and an order. A product that supports "both" is resolved to one of these when the member adds it to the cart.
+ */
+export const zOrderingModeChoice = z.enum(['pre_order', 'in_store']);
+
+/**
+ * AddCartLine
+ *
+ * quantity is a piece count (integer) for a unit-sale product, or kilograms (up to 3 decimals) for a by-weight product
+ */
+export const zAddCartLine = z.object({
+    productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    orderingMode: zOrderingModeChoice,
+    quantity: z.number().gt(0)
+});
+
+/**
+ * DistributionLine
+ */
+export const zDistributionLine = z.object({
+    orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    productName: z.string(),
+    saleMode: zProductSaleMode,
+    selectionUnit: z.optional(z.union([
+        z.enum(['g', 'kg']),
+        z.null()
+    ])),
+    quantityStepGrams: z.optional(z.union([
+        z.int().gte(-9007199254740991).lte(9007199254740991),
+        z.null()
+    ])),
+    orderedQuantity: z.number(),
+    availableQuantity: z.number(),
+    unitPriceEur: z.number().gte(0),
+    lineTotalEur: z.number().gte(0),
+    isReady: z.boolean(),
+    notReadyReason: z.optional(z.union([
+        z.enum(['awaiting_reception']),
+        z.null()
+    ])),
+    isHandedOver: z.boolean()
+});
+
+/**
+ * MembershipDue
+ *
+ * Whether the current year’s membership is still to be paid with the next purchase, and the amount of each category, in euros
+ */
+export const zMembershipDue = z.object({
+    year: z.int().gte(-9007199254740991).lte(9007199254740991),
+    isDue: z.boolean(),
+    householdEur: z.number().gt(0),
+    singleEur: z.number().gt(0)
+});
+
+/**
+ * DistributionMemberScreen
+ *
+ * One member’s outstanding orders, balance and status — the whole table screen in one call. A member with nothing outstanding returns an empty order list, not a 404.
+ */
+export const zDistributionMemberScreen = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    membershipNumber: z.string(),
+    name: z.string(),
+    status: zMemberStatus,
+    balanceEur: z.number(),
+    outstandingOrderCount: z.int().gte(0).lte(9007199254740991),
+    orders: z.array(zDistributionOrder),
+    membership: zMembershipDue
+});
+
+/**
+ * HandoverKind
+ *
+ * handover is goods going out; reversal is the row that undoes one. A reversal never edits the handover it undoes — it points at it.
+ */
+export const zHandoverKind = z.enum(['handover', 'reversal']);
+
+/**
+ * HandoverLine
+ *
+ * One product actually given, written once
+ */
+export const zHandoverLine = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    orderLineId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    productName: z.string(),
+    orderedQuantity: z.number(),
+    handedQuantity: z.number(),
+    differenceQuantity: z.number(),
+    unitPriceEur: z.number().gte(0),
+    lineTotalEur: z.number()
+});
+
+/**
+ * Handover
+ *
+ * A record of goods physically given to a member at a point in time
+ */
+export const zHandover = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    orderId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    kind: zHandoverKind,
+    totalEur: z.number(),
+    reversesHandoverId: z.optional(z.union([
+        z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        z.null()
+    ])),
+    isReversed: z.boolean(),
+    recordedBy: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    note: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    createdAt: z.string(),
+    lines: z.array(zHandoverLine),
+    balanceAfterEur: z.number(),
+    membershipFee: z.optional(z.union([
+        z.object({
+            year: z.int().gte(-9007199254740991).lte(9007199254740991),
+            category: z.enum(['household', 'single']),
+            amountEur: z.number().gt(0)
+        }),
+        z.null()
+    ]))
+});
+
+/**
+ * DistributionProduct
+ *
+ * A product a staffer can sell at the table, with its price and current stock
+ */
+export const zDistributionProduct = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    name: z.string(),
+    barcode: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    saleMode: z.enum(['unit', 'weight']),
+    selectionUnit: z.optional(z.union([
+        z.enum(['g', 'kg']),
+        z.null()
+    ])),
+    quantityStepGrams: z.optional(z.union([
+        z.int().gte(-9007199254740991).lte(9007199254740991),
+        z.null()
+    ])),
+    unitPriceEur: z.number().gte(0),
+    quantityOnHand: z.number()
+});
+
+/**
+ * DistributionProductList
+ */
+export const zDistributionProductList = z.object({
+    data: z.array(zDistributionProduct),
+    meta: z.object({
+        offset: z.number(),
+        pageSize: z.number(),
+        itemCount: z.number(),
+        hasMore: z.boolean()
+    })
+});
+
+/**
+ * WaitingOrder
+ *
+ * One order still waiting to be handed over
+ */
+export const zWaitingOrder = z.object({
+    orderId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    member: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        membershipNumber: z.string(),
+        name: z.string()
+    }),
+    orderingMode: z.enum(['pre_order', 'in_store']),
+    placedAt: z.string(),
+    totalEur: z.number().gte(0),
+    lineCount: z.int().gt(0).lte(9007199254740991),
+    isReady: z.boolean()
+});
+
+/**
+ * WaitingOrderList
+ *
+ * Orders still to hand over. A fully handed-over order leaves this list.
+ */
+export const zWaitingOrderList = z.object({
+    data: z.array(zWaitingOrder),
+    meta: z.object({
+        offset: z.number(),
+        pageSize: z.number(),
+        itemCount: z.number(),
+        hasMore: z.boolean()
+    })
 });
 
 /**
@@ -2046,12 +2087,13 @@ export const zCartLine = z.object({
 /**
  * Cart
  *
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export const zCart = z.object({
     id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
     lines: z.array(zCartLine),
     totalEur: z.number().gte(0),
+    membership: zMembershipDue,
     version: z.int().gte(-9007199254740991).lte(9007199254740991)
 });
 
@@ -2116,10 +2158,18 @@ export const zCartLineInvalidReasonCode = z.enum(['product_archived', 'ordering_
 /**
  * CheckoutResult
  *
- * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added.
+ * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added. membership is the yearly membership taken from the wallet with this checkout, null when the year was already covered.
  */
 export const zCheckoutResult = z.object({
     orders: z.array(zOrderDetail),
+    membership: z.optional(z.union([
+        z.object({
+            year: z.int().gte(-9007199254740991).lte(9007199254740991),
+            category: z.enum(['household', 'single']),
+            amountEur: z.number().gt(0)
+        }),
+        z.null()
+    ])),
     droppedLines: z.array(z.object({
         productName: z.string(),
         reasonCode: zCartLineInvalidReasonCode
@@ -2605,6 +2655,90 @@ export const zRefundInput = z.object({
 });
 
 /**
+ * MembershipYearNumber
+ *
+ * A calendar year, from 2020. A year more than one past the current Paris year is refused with 400.
+ */
+export const zMembershipYearNumber = z.int().gte(2020).lte(9007199254740991);
+
+/**
+ * SetMembershipFee
+ *
+ * Set the expected membership fee of a year (the current year unless `year` is sent) for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409. Answers 404 when the member has no membership for that year.
+ */
+export const zSetMembershipFee = z.object({
+    expectedAmountCents: z.int().gte(0).lte(9007199254740991),
+    version: z.int().gte(-9007199254740991).lte(9007199254740991),
+    year: z.optional(zMembershipYearNumber)
+});
+
+/**
+ * MembershipYearQuery
+ *
+ * The membership year to read; the current Paris year when absent
+ */
+export const zMembershipYearQuery = z.int().gte(2020).lte(9007199254740991);
+
+/**
+ * ManualMembershipPaymentMethod
+ *
+ * How a membership fee reached the cooperative by hand
+ */
+export const zManualMembershipPaymentMethod = z.enum([
+    'cash',
+    'transfer',
+    'other'
+]);
+
+/**
+ * MembershipCategory
+ *
+ * A membership is for a whole household or for a single person
+ */
+export const zMembershipCategory = z.enum(['household', 'single']);
+
+/**
+ * RecordFeePayment
+ *
+ * Record a membership-fee payment (positive) or an adjustment (any non-zero) for a year (the current year unless `year` is sent). A payment for a year with no membership creates it and needs a `category`, at the current amount of that category; an adjustment needs an existing membership (404 otherwise).
+ */
+export const zRecordFeePayment = z.object({
+    kind: zMembershipPaymentKind,
+    amountCents: z.int().gte(-9007199254740991).lte(9007199254740991),
+    method: zManualMembershipPaymentMethod,
+    paidAt: z.string(),
+    note: z.optional(z.union([
+        z.string(),
+        z.null()
+    ])),
+    year: z.optional(zMembershipYearNumber),
+    category: z.optional(zMembershipCategory)
+});
+
+/**
+ * CreateExpressOrderInput
+ *
+ * Built at the table and sent once. Nothing is persisted before this call (FR-016). membershipCategory is needed when the member screen says the yearly membership is due; sent when the year is already covered, it is ignored.
+ */
+export const zCreateExpressOrderInput = z.object({
+    lines: z.array(z.object({
+        productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        quantity: z.number().gt(0)
+    })).min(1),
+    note: z.optional(z.string().max(500)),
+    membershipCategory: z.optional(zMembershipCategory)
+});
+
+/**
+ * CheckoutInput
+ *
+ * Needed only when the cart shows the yearly membership as due: the category chosen. Sent when the year is already covered, it is ignored.
+ */
+export const zCheckoutInput = z.object({
+    membershipCategory: z.optional(zMembershipCategory)
+}).default({});
+
+/**
  * IncludePast
  *
  * When true, slots that have already ended are listed too. Default false.
@@ -3007,7 +3141,8 @@ export const zAdminMembersControllerUpdateProfileResponse = zMemberDetail;
 export const zAdminMembersControllerSetFeeData = z.object({
     body: z.object({
         expectedAmountCents: z.int().gte(0).lte(9007199254740991),
-        version: z.int().gte(-9007199254740991).lte(9007199254740991)
+        version: z.int().gte(-9007199254740991).lte(9007199254740991),
+        year: z.optional(z.int().gte(2020).lte(9007199254740991))
     }),
     path: z.object({
         id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
@@ -3016,7 +3151,7 @@ export const zAdminMembersControllerSetFeeData = z.object({
 });
 
 /**
- * Membership-fee expectation, total paid, and derived state
+ * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
  */
 export const zAdminMembersControllerSetFeeResponse = zFeeSummary;
 
@@ -3025,11 +3160,13 @@ export const zAdminMembersControllerListFeePaymentsData = z.object({
     path: z.object({
         id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
     }),
-    query: z.optional(z.never())
+    query: z.optional(z.object({
+        year: z.optional(z.int().gte(2020).lte(9007199254740991))
+    }))
 });
 
 /**
- * All recorded payments and adjustments against a member’s fee
+ * All recorded payments and adjustments against a member’s membership of a year
  */
 export const zAdminMembersControllerListFeePaymentsResponse = zFeePaymentsList;
 
@@ -3046,7 +3183,9 @@ export const zAdminMembersControllerRecordFeePaymentData = z.object({
         note: z.optional(z.union([
             z.string(),
             z.null()
-        ]))
+        ])),
+        year: z.optional(z.int().gte(2020).lte(9007199254740991)),
+        category: z.optional(z.enum(['household', 'single']))
     }),
     path: z.object({
         id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
@@ -3055,7 +3194,7 @@ export const zAdminMembersControllerRecordFeePaymentData = z.object({
 });
 
 /**
- * Membership-fee expectation, total paid, and derived state
+ * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
  */
 export const zAdminMembersControllerRecordFeePaymentResponse = zFeeSummary;
 
@@ -3191,6 +3330,128 @@ export const zMembershipIntakeControllerSetData = z.object({
  * Whether self-registration is currently accepted
  */
 export const zMembershipIntakeControllerSetResponse = zMembershipIntake;
+
+export const zMembershipFeeSettingsControllerGetData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+ */
+export const zMembershipFeeSettingsControllerGetResponse = zMembershipFeeAmounts;
+
+export const zMembershipFeeSettingsControllerSetData = z.object({
+    body: z.object({
+        householdAmountCents: z.int().gt(0).lte(9007199254740991),
+        singleAmountCents: z.int().gt(0).lte(9007199254740991)
+    }),
+    path: z.optional(z.never()),
+    query: z.optional(z.never())
+});
+
+/**
+ * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+ */
+export const zMembershipFeeSettingsControllerSetResponse = zMembershipFeeAmounts;
+
+export const zStaffWalletControllerGetWalletData = z.object({
+    body: z.optional(z.never()),
+    path: z.object({
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.object({
+        offset: z.int().gte(0).lte(9007199254740991).default(0),
+        pageSize: z.int().gte(1).lte(100).default(20)
+    })
+});
+
+/**
+ * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+ */
+export const zStaffWalletControllerGetWalletResponse = zWallet;
+
+export const zStaffWalletControllerRecordPaymentData = z.object({
+    body: z.object({
+        amountEur: z.number().gt(0),
+        paymentMethod: z.enum([
+            'cash',
+            'cheque',
+            'transfer'
+        ]),
+        note: z.optional(z.string().max(500))
+    }),
+    path: z.object({
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.object({
+        offset: z.int().gte(0).lte(9007199254740991).default(0),
+        pageSize: z.int().gte(1).lte(100).default(20)
+    })
+});
+
+/**
+ * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+ */
+export const zStaffWalletControllerRecordPaymentResponse = zWallet;
+
+export const zStaffWalletControllerCorrectPaymentData = z.object({
+    body: z.object({
+        reason: z.string().min(1).max(500)
+    }),
+    path: z.object({
+        entryId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.object({
+        offset: z.int().gte(0).lte(9007199254740991).default(0),
+        pageSize: z.int().gte(1).lte(100).default(20)
+    })
+});
+
+/**
+ * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+ */
+export const zStaffWalletControllerCorrectPaymentResponse = zWallet;
+
+export const zStaffWalletControllerRecordRefundData = z.object({
+    body: z.object({
+        amountEur: z.number().gt(0),
+        paymentMethod: z.enum([
+            'cash',
+            'cheque',
+            'transfer'
+        ]),
+        reason: z.string().min(1).max(500)
+    }),
+    path: z.object({
+        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    query: z.object({
+        offset: z.int().gte(0).lte(9007199254740991).default(0),
+        pageSize: z.int().gte(1).lte(100).default(20)
+    })
+});
+
+/**
+ * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+ */
+export const zStaffWalletControllerRecordRefundResponse = zWallet;
+
+export const zMemberWalletControllerGetOwnWalletData = z.object({
+    body: z.optional(z.never()),
+    path: z.optional(z.never()),
+    query: z.object({
+        offset: z.int().gte(0).lte(9007199254740991).default(0),
+        pageSize: z.int().gte(1).lte(100).default(20)
+    })
+});
+
+/**
+ * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+ */
+export const zMemberWalletControllerGetOwnWalletResponse = zWallet;
 
 export const zAdminSuppliersControllerListData = z.object({
     body: z.optional(z.never()),
@@ -3910,7 +4171,7 @@ export const zCartControllerGetCartData = z.object({
 });
 
 /**
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export const zCartControllerGetCartResponse = zCart;
 
@@ -3925,7 +4186,7 @@ export const zCartControllerAddLineData = z.object({
 });
 
 /**
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export const zCartControllerAddLineResponse = zCart;
 
@@ -3938,7 +4199,7 @@ export const zCartControllerRemoveLineData = z.object({
 });
 
 /**
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export const zCartControllerRemoveLineResponse = zCart;
 
@@ -3953,117 +4214,20 @@ export const zCartControllerUpdateLineData = z.object({
 });
 
 /**
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export const zCartControllerUpdateLineResponse = zCart;
 
 export const zCartControllerCheckoutData = z.object({
-    body: z.optional(z.never()),
+    body: z.optional(zCheckoutInput),
     path: z.optional(z.never()),
     query: z.optional(z.never())
 });
 
 /**
- * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added.
+ * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added. membership is the yearly membership taken from the wallet with this checkout, null when the year was already covered.
  */
 export const zCartControllerCheckoutResponse = zCheckoutResult;
-
-export const zStaffWalletControllerGetWalletData = z.object({
-    body: z.optional(z.never()),
-    path: z.object({
-        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
-    }),
-    query: z.object({
-        offset: z.int().gte(0).lte(9007199254740991).default(0),
-        pageSize: z.int().gte(1).lte(100).default(20)
-    })
-});
-
-/**
- * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
- */
-export const zStaffWalletControllerGetWalletResponse = zWallet;
-
-export const zStaffWalletControllerRecordPaymentData = z.object({
-    body: z.object({
-        amountEur: z.number().gt(0),
-        paymentMethod: z.enum([
-            'cash',
-            'cheque',
-            'transfer'
-        ]),
-        note: z.optional(z.string().max(500))
-    }),
-    path: z.object({
-        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
-    }),
-    query: z.object({
-        offset: z.int().gte(0).lte(9007199254740991).default(0),
-        pageSize: z.int().gte(1).lte(100).default(20)
-    })
-});
-
-/**
- * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
- */
-export const zStaffWalletControllerRecordPaymentResponse = zWallet;
-
-export const zStaffWalletControllerCorrectPaymentData = z.object({
-    body: z.object({
-        reason: z.string().min(1).max(500)
-    }),
-    path: z.object({
-        entryId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
-        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
-    }),
-    query: z.object({
-        offset: z.int().gte(0).lte(9007199254740991).default(0),
-        pageSize: z.int().gte(1).lte(100).default(20)
-    })
-});
-
-/**
- * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
- */
-export const zStaffWalletControllerCorrectPaymentResponse = zWallet;
-
-export const zStaffWalletControllerRecordRefundData = z.object({
-    body: z.object({
-        amountEur: z.number().gt(0),
-        paymentMethod: z.enum([
-            'cash',
-            'cheque',
-            'transfer'
-        ]),
-        reason: z.string().min(1).max(500)
-    }),
-    path: z.object({
-        memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
-    }),
-    query: z.object({
-        offset: z.int().gte(0).lte(9007199254740991).default(0),
-        pageSize: z.int().gte(1).lte(100).default(20)
-    })
-});
-
-/**
- * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
- */
-export const zStaffWalletControllerRecordRefundResponse = zWallet;
-
-export const zMemberWalletControllerGetOwnWalletData = z.object({
-    body: z.optional(z.never()),
-    path: z.optional(z.never()),
-    query: z.object({
-        offset: z.int().gte(0).lte(9007199254740991).default(0),
-        pageSize: z.int().gte(1).lte(100).default(20)
-    })
-});
-
-/**
- * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
- */
-export const zMemberWalletControllerGetOwnWalletResponse = zWallet;
 
 export const zAdminSupplierPurchasingControllerAggregateData = z.object({
     body: z.optional(z.never()),
@@ -4298,7 +4462,8 @@ export const zDistributionControllerCreateExpressOrderData = z.object({
             productId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
             quantity: z.number().gt(0)
         })).min(1),
-        note: z.optional(z.string().max(500))
+        note: z.optional(z.string().max(500)),
+        membershipCategory: z.optional(z.enum(['household', 'single']))
     }),
     path: z.object({
         memberId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)

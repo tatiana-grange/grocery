@@ -74,9 +74,6 @@ export const configValidationSchema = z.object({
   SMS_PROVIDER: z.string().optional(),
   SMS_FROM: z.string().optional(),
 
-  // Members
-  MEMBERSHIP_FEE_DEFAULT_CENTS: z.coerce.number().int().nonnegative().default(0),
-
   // Online payments. All optional: without them the app starts and online top-up is off.
   PAYMENT_PROVIDER: z.preprocess(emptyAsUnset, z.enum(['helloasso', 'fake']).optional()),
   HELLOASSO_CLIENT_ID: z.preprocess(emptyAsUnset, z.string().optional()),
@@ -133,9 +130,6 @@ export const config = {
   sms: {
     provider: configParsed.data.SMS_PROVIDER,
     from: configParsed.data.SMS_FROM,
-  },
-  members: {
-    membershipFeeDefaultCents: configParsed.data.MEMBERSHIP_FEE_DEFAULT_CENTS,
   },
   clients: {
     webApp: {

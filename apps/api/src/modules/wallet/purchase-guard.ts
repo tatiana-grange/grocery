@@ -54,6 +54,14 @@ export class PurchaseGuard {
     return balanceCents
   }
 
+  /**
+   * Online. The yearly membership is debited at once, so the balance must cover it: same refusal
+   * and same fields as the counter. Returns the balance.
+   */
+  async assertFeeCovered(em: EntityManager, memberId: string, feeCents: number): Promise<number> {
+    return this.assertCounterPurchase(em, memberId, feeCents)
+  }
+
   /** Online. Only a negative balance blocks. Exactly zero passes. */
   async assertOnlinePurchase(em: EntityManager, memberId: string): Promise<void> {
     const balanceCents = await this.wallet.getBalanceCents(em, memberId)

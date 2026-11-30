@@ -1,3 +1,4 @@
+import type { FeeSummary } from '@grocery/openapi-generator/client/types.gen'
 import { PageTitle, SectionTitle } from '@grocery/ui/components/app'
 import { Badge } from '@grocery/ui/components/primitives/badge'
 import { Button } from '@grocery/ui/components/primitives/button'
@@ -14,6 +15,7 @@ import { Input } from '@grocery/ui/components/primitives/input'
 import { Skeleton } from '@grocery/ui/components/primitives/skeleton'
 import { toast } from '@grocery/ui/components/primitives/sonner'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -31,6 +33,31 @@ import {
 import { authClient } from '@/lib/auth-client'
 
 const FIELDS = ['addressLine1', 'addressLine2', 'postalCode', 'city', 'phone'] as const
+
+/**
+ * The current year's membership in one sentence. A recorded year always names its category ("—"
+ * on a row that has none). A year with nothing expected shows no amounts.
+ */
+function membershipLabel(fee: FeeSummary, t: TFunction): string {
+  if (!fee.isRecorded) return t('members.account.membershipUnpaid', { year: fee.year })
+  const category = fee.category ? t(`membership.category.${fee.category}`) : '—'
+  if (fee.expectedAmountCents === 0) {
+    return t('members.account.membershipRecorded', { year: fee.year, category })
+  }
+  if (fee.state === 'paid') {
+    return t('members.account.membershipPaid', {
+      year: fee.year,
+      category,
+      amount: (fee.paidAmountCents / 100).toFixed(2),
+    })
+  }
+  return t('members.account.membershipPartly', {
+    year: fee.year,
+    category,
+    paid: (fee.paidAmountCents / 100).toFixed(2),
+    expected: (fee.expectedAmountCents / 100).toFixed(2),
+  })
+}
 
 export default function AccountPage() {
   const { t } = useTranslation()
@@ -133,15 +160,8 @@ export default function AccountPage() {
             {t(`members.status.${account.status}`)}
           </Badge>
           <span>·</span>
-          <span>
-            {t('members.account.fee')}: {t(`members.feeState.${account.fee.state}`)}
-            {account.fee.expectedAmountCents > 0 && (
-              <>
-                {' '}
-                ({(account.fee.paidAmountCents / 100).toFixed(2)} /{' '}
-                {(account.fee.expectedAmountCents / 100).toFixed(2)} €)
-              </>
-            )}
+          <span className="text-base text-foreground" data-testid="account-membership">
+            {membershipLabel(account.fee, t)}
           </span>
         </div>
       </div>

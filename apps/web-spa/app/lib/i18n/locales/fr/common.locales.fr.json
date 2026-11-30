@@ -131,7 +131,11 @@
       "passwordError": "Impossible de changer le mot de passe",
       "endMembership": "Résilier mon adhésion",
       "endMembershipTitle": "Résilier votre adhésion ?",
-      "endMembershipWarning": "Vous serez déconnecté·e et ne pourrez plus commander. Votre historique est conservé."
+      "endMembershipWarning": "Vous serez déconnecté·e et ne pourrez plus commander. Votre historique est conservé.",
+      "membershipPaid": "Adhésion {{year}} : réglée — {{category}}, {{amount}} €",
+      "membershipPartly": "Adhésion {{year}} : enregistrée — {{category}}, {{paid}} € payés sur {{expected}} €",
+      "membershipUnpaid": "Adhésion {{year}} : pas encore réglée — elle sera ajoutée à votre premier achat de l'année",
+      "membershipRecorded": "Adhésion {{year}} : enregistrée — {{category}}"
     },
     "status": {
       "pending": "En attente",
@@ -212,15 +216,33 @@
       "method": {
         "cash": "Espèces",
         "transfer": "Virement",
-        "other": "Autre"
-      }
+        "other": "Autre",
+        "wallet": "Solde"
+      },
+      "notRecorded": "Pas d'adhésion enregistrée pour {{year}}.",
+      "category": "Formule",
+      "earlierYears": "Années précédentes",
+      "yearRow": "{{year}} · {{category}} · {{paid}} / {{expected}} €",
+      "noCategory": "—",
+      "year": "Année"
     },
     "nav": {
       "section": "Gestion",
       "members": "Adhérents"
     },
     "makeDistributor": "Nommer distributeur",
-    "removeDistributor": "Retirer distributeur"
+    "removeDistributor": "Retirer distributeur",
+    "membershipAmounts": {
+      "open": "Montants de l'adhésion",
+      "title": "Montants de l'adhésion",
+      "description": "Un changement s'applique aux adhésions enregistrées ensuite. Les années déjà enregistrées gardent leur montant.",
+      "household": "Foyer (€)",
+      "single": "Personne seule (€)",
+      "save": "Enregistrer",
+      "saved": "Montants enregistrés",
+      "error": "Impossible d'enregistrer les montants",
+      "invalid": "Chaque montant doit être supérieur à zéro."
+    }
   },
   "catalog": {
     "title": "Catalogue",
@@ -438,7 +460,10 @@
       "nextSteps": {
         "pre_order": "Cette commande est une précommande auprès du producteur. Vous serez prévenu·e quand elle sera prête à être livrée.",
         "in_store": "Cette commande porte sur des articles en rayon. Vous pouvez la récupérer à la coopérative."
-      }
+      },
+      "membership": "Adhésion {{year}} ({{category}}) : {{amount}} € débités de votre solde.",
+      "membershipCategoryRequired": "Choisissez Foyer ou Personne seule pour l'adhésion.",
+      "insufficientBalance": "Votre solde ne couvre pas l'adhésion : il manque {{amount}} €. Rechargez votre compte pour continuer."
     },
     "toasts": {
       "added": "Ajouté au panier",
@@ -644,7 +669,8 @@
       "empty": "Aucune ligne pour l'instant.",
       "overStock": "Seulement {{available}} en stock enregistré — vente maintenue.",
       "validate": "Encaisser",
-      "success": "Vendu. {{amount}} débités."
+      "success": "Vendu. {{amount}} débités.",
+      "successWithMembership": "Vendu. {{amount}} débités, dont l'adhésion {{year}} ({{membership}})."
     },
     "waiting": {
       "preOrders": "Précommandes à remettre",
@@ -665,7 +691,8 @@
       "nothing_handed_over": "Rien à remettre — toutes les lignes sont à zéro.",
       "product_not_sellable": "Ce produit ne peut pas être vendu à la table.",
       "already_reversed": "Cette remise a déjà été annulée.",
-      "cannot_reverse_reversal": "Une annulation ne peut pas être annulée."
+      "cannot_reverse_reversal": "Une annulation ne peut pas être annulée.",
+      "membership_category_required": "Choisissez Foyer ou Personne seule pour l'adhésion."
     },
     "eur": "€{{value}}",
     "dismiss": "Annuler",
@@ -695,7 +722,8 @@
       "handover_reversal": "Remise annulée",
       "online_topup": "Recharge en ligne",
       "payment_correction": "Correction de paiement",
-      "refund": "Remboursement"
+      "refund": "Remboursement",
+      "membership_fee": "Adhésion"
     },
     "method_": {
       "cash": "Espèces",
@@ -994,6 +1022,19 @@
       "previous": "Précédent",
       "next": "Suivant",
       "pageOf": "Page {{page}} / {{pageCount}}"
+    }
+  },
+  "membership": {
+    "line": "Adhésion {{year}}",
+    "note": "Adhésion annuelle : elle est ajoutée au premier achat de l'année et ne peut pas être retirée.",
+    "choose": "Foyer ou personne seule ?",
+    "chooseRequired": "Choisissez Foyer ou Personne seule pour continuer.",
+    "toChoose": "à choisir",
+    "household": "Foyer — {{amount}} €",
+    "single": "Personne seule — {{amount}} €",
+    "category": {
+      "household": "Foyer",
+      "single": "Personne seule"
     }
   }
 }

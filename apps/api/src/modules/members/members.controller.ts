@@ -5,6 +5,7 @@ import {
   TypedBody,
   TypedController,
   TypedParam,
+  TypedQuery,
   TypedRoute,
 } from '@lonestone/nzoth/server'
 import { HttpCode, UseGuards } from '@nestjs/common'
@@ -23,6 +24,9 @@ import {
   type MemberPagination,
   memberPaginationSchema,
   memberSelfSchema,
+  membershipFeeAmountsSchema,
+  type MembershipFeeAmounts,
+  membershipYearNumberQuerySchema,
   type MemberSorting,
   memberSortingSchema,
   type MemberValidationInput,
@@ -47,6 +51,9 @@ import {
 } from './contracts/member.contract'
 import { MembersMapper } from './members.mapper'
 import { MembersService } from './members.service'
+import { MembershipMapper } from './membership.mapper'
+import { MembershipYearService } from './membership-year.service'
+import type { Member } from './entities/member.entity'
 import { idParamSchema } from '../../common/route-param'
 
 @TypedController('admin/members', undefined, { tags: ['Admin Members'] })
@@ -56,7 +63,16 @@ export class AdminMembersController {
   constructor(
     private readonly membersService: MembersService,
     private readonly membersMapper: MembersMapper,
+    private readonly membershipYear: MembershipYearService,
   ) {}
+
+  private async toDetail(member: Member): Promise<MemberDetail> {
+    return this.membersMapper.toMemberDetail(
+      member,
+      await this.membersService.listMemberships(member.id),
+      this.membershipYear.currentYear(),
+    )
+  }
 
   @TypedRoute.Get('', membersListSchema)
   async list(
@@ -72,8 +88,7 @@ export class AdminMembersController {
   @TypedRoute.Get(':id', memberDetailSchema)
   async detail(@TypedParam('id', idParamSchema) id: string): Promise<MemberDetail> {
     const member = await this.membersService.getMemberDetail(id)
-    const fee = await this.membersService.getFeeForMember(member.id)
-    return this.membersMapper.toMemberDetail(member, fee)
+    return this.toDetail(member)
   }
 
   @TypedRoute.Post('', memberDetailSchema)
@@ -82,11 +97,7 @@ export class AdminMembersController {
     @TypedBody(createMemberSchema) body: CreateMemberInput,
   ): Promise<MemberDetail> {
     const created = await this.membersService.createMember(body, session.user.id)
-    const member = await this.membersService.getMemberDetail(created.id)
-    return this.membersMapper.toMemberDetail(
-      member,
-      await this.membersService.getFeeForMember(created.id),
-    )
+    return this.toDetail(await this.membersService.getMemberDetail(created.id))
   }
 
   @TypedRoute.Post(':id/validation', memberDetailSchema)
@@ -100,8 +111,7 @@ export class AdminMembersController {
       body.decision === 'validate'
         ? await this.membersService.validateMember(id, body.version, session.user.id)
         : await this.membersService.rejectMember(id, body.version, body.reason, session.user.id)
-    const fee = await this.membersService.getFeeForMember(member.id)
-    return this.membersMapper.toMemberDetail(member, fee)
+    return this.toDetail(member)
   }
 
   @TypedRoute.Put(':id/profile', memberDetailSchema)
@@ -110,8 +120,7 @@ export class AdminMembersController {
     @TypedBody(updateProfileSchema) body: UpdateProfileInput,
   ): Promise<MemberDetail> {
     await this.membersService.updateMemberProfile(id, body)
-    const member = await this.membersService.getMemberDetail(id)
-    return this.membersMapper.toMemberDetail(member, await this.membersService.getFeeForMember(id))
+    return this.toDetail(await this.membersService.getMemberDetail(id))
   }
 
   @TypedRoute.Put(':id/fee', feeSummarySchema)
@@ -120,12 +129,15 @@ export class AdminMembersController {
     @TypedBody(setFeeSchema) body: SetFeeInput,
   ) {
     const fee = await this.membersService.setExpectedFee(id, body)
-    return this.membersMapper.toFeeSummary(fee)
+    return this.membersMapper.toRecordedFeeSummary(fee)
   }
 
   @TypedRoute.Get(':id/fee/payments', feePaymentsListSchema)
-  async listFeePayments(@TypedParam('id', idParamSchema) id: string) {
-    return this.membersMapper.toFeePayments(await this.membersService.listFeePayments(id))
+  async listFeePayments(
+    @TypedParam('id', idParamSchema) id: string,
+    @TypedQuery('year', membershipYearNumberQuerySchema) year?: number,
+  ) {
+    return this.membersMapper.toFeePayments(await this.membersService.listFeePayments(id, year))
   }
 
   @TypedRoute.Post(':id/fee/payments', feeSummarySchema)
@@ -136,7 +148,7 @@ export class AdminMembersController {
     @TypedBody(recordFeePaymentSchema) body: RecordFeePaymentInput,
   ) {
     const fee = await this.membersService.recordFeePayment(id, body, session.user.id)
-    return this.membersMapper.toFeeSummary(fee)
+    return this.membersMapper.toRecordedFeeSummary(fee)
   }
 
   @TypedRoute.Put(':id/roles', memberDetailSchema)
@@ -145,8 +157,7 @@ export class AdminMembersController {
     @TypedBody(setMemberRolesSchema) body: SetMemberRolesInput,
   ): Promise<MemberDetail> {
     await this.membersService.setRoles(id, body.roles, body.version)
-    const member = await this.membersService.getMemberDetail(id)
-    return this.membersMapper.toMemberDetail(member, await this.membersService.getFeeForMember(id))
+    return this.toDetail(await this.membersService.getMemberDetail(id))
   }
 
   @TypedRoute.Post(':id/termination', memberDetailSchema)
@@ -157,7 +168,7 @@ export class AdminMembersController {
     @TypedBody(terminateMemberSchema) body: TerminateMemberInput,
   ): Promise<MemberDetail> {
     const member = await this.membersService.adminTerminate(id, body.reason, session.user.id)
-    return this.membersMapper.toMemberDetail(member, await this.membersService.getFeeForMember(id))
+    return this.toDetail(member)
   }
 
   @TypedRoute.Post(':id/reactivation', memberDetailSchema)
@@ -168,7 +179,7 @@ export class AdminMembersController {
     @TypedBody(reactivateMemberSchema) body: ReactivateMemberInput,
   ): Promise<MemberDetail> {
     const member = await this.membersService.reactivate(id, body.version, session.user.id)
-    return this.membersMapper.toMemberDetail(member, await this.membersService.getFeeForMember(id))
+    return this.toDetail(member)
   }
 }
 
@@ -179,12 +190,13 @@ export class MemberSelfController {
   constructor(
     private readonly membersService: MembersService,
     private readonly membersMapper: MembersMapper,
+    private readonly membershipYear: MembershipYearService,
   ) {}
 
   @TypedRoute.Get('', memberSelfSchema)
   async me(@Session() session: LoggedInBetterAuthSession) {
     const { member, fee } = await this.membersService.getMyAccount(session.user.id)
-    return this.membersMapper.toMemberSelf(member, fee)
+    return this.membersMapper.toMemberSelf(member, fee, this.membershipYear.currentYear())
   }
 
   @TypedRoute.Put('profile', memberSelfSchema)
@@ -194,7 +206,7 @@ export class MemberSelfController {
   ) {
     await this.membersService.updateMyProfile(session.user.id, body)
     const { member, fee } = await this.membersService.getMyAccount(session.user.id)
-    return this.membersMapper.toMemberSelf(member, fee)
+    return this.membersMapper.toMemberSelf(member, fee, this.membershipYear.currentYear())
   }
 
   @TypedRoute.Post('termination', memberSelfSchema)
@@ -205,7 +217,7 @@ export class MemberSelfController {
   ) {
     const member = await this.membersService.selfTerminate(session.user.id)
     const fee = await this.membersService.getFeeForMember(member.id)
-    return this.membersMapper.toMemberSelf(member, fee)
+    return this.membersMapper.toMemberSelf(member, fee, this.membershipYear.currentYear())
   }
 }
 
@@ -227,5 +239,26 @@ export class MembershipIntakeController {
   ): Promise<MembershipIntakeInput> {
     const setting = await this.membersService.setIntakeOpen(body.open)
     return { open: setting.open }
+  }
+}
+
+@TypedController('admin/membership-fee-settings', undefined, { tags: ['Admin Members'] })
+@UseGuards(AuthGuard)
+@AdminOnly()
+export class MembershipFeeSettingsController {
+  constructor(private readonly membershipYear: MembershipYearService) {}
+
+  @TypedRoute.Get('', membershipFeeAmountsSchema)
+  async get(): Promise<MembershipFeeAmounts> {
+    return MembershipMapper.toFeeAmounts(await this.membershipYear.readAmounts())
+  }
+
+  @TypedRoute.Put('', membershipFeeAmountsSchema)
+  async set(
+    @TypedBody(membershipFeeAmountsSchema) body: MembershipFeeAmounts,
+  ): Promise<MembershipFeeAmounts> {
+    return MembershipMapper.toFeeAmounts(
+      await this.membershipYear.updateAmounts(MembershipMapper.toAmounts(body)),
+    )
   }
 }

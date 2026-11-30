@@ -3,6 +3,7 @@ import type {
   AdminMembersControllerRecordFeePaymentData,
   AdminMembersControllerSetFeeData,
   AdminMembersControllerUpdateProfileData,
+  MembershipFeeAmounts,
 } from '@grocery/openapi-generator/client/types.gen'
 import {
   adminMembersControllerCreate,
@@ -16,6 +17,8 @@ import {
   adminMembersControllerSetRoles,
   adminMembersControllerTerminate,
   adminMembersControllerUpdateProfile,
+  membershipFeeSettingsControllerGet,
+  membershipFeeSettingsControllerSet,
 } from '@grocery/openapi-generator/client/sdk.gen'
 import { FilterRule } from '@lonestone/nzoth/client'
 import { unwrap } from '@/lib/api-client'
@@ -112,3 +115,13 @@ export const terminateMember = async (id: string, body: { reason: string; versio
 
 export const reactivateMember = async (id: string, body: { version: number }) =>
   unwrap(await adminMembersControllerReactivate({ path: { id }, body }))
+
+export function membershipAmountsQueryOptions() {
+  return {
+    queryKey: ['admin-membership-amounts'],
+    queryFn: async () => unwrap(await membershipFeeSettingsControllerGet()),
+  }
+}
+
+export const setMembershipAmounts = async (body: MembershipFeeAmounts) =>
+  unwrap(await membershipFeeSettingsControllerSet({ body }))

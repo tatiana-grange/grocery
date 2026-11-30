@@ -10,7 +10,7 @@ Full spec, plan, and task list live in `specs/foundation/`.
 
 - **Members** — self sign-up (email or phone number), an admin validation queue,
   membership status history, self-service account (profile, password, personal QR code),
-  membership-fee tracking, admin role management, and termination / reactivation.
+  yearly membership tracking, admin role management, and termination / reactivation.
 - **Catalogue** — suppliers, categories, and products (per unit or by weight) with an
   append-only windowed price history and soft archiving.
 
@@ -32,6 +32,29 @@ entry creates the pending `Member` on sign-up.
 
 Endpoints: `GET/PUT /members/me`, `POST /members/me/termination`, and the `admin/members*`
 and `admin/membership-intake` back-office routes.
+
+#### The membership year (since 2026-11-30)
+
+The fee is no longer one row per member for good. Since the general assembly of 11 September
+2026 it is a **membership per calendar year** (January to December, read in Paris time), in
+household or single person. The `membershipFee` table keeps its name. Each row is one member's
+membership for one `year`, with its `category` and the amount it was recorded with. The pair
+(member, year) is unique. The rows from before became the 2026 memberships, with no category.
+
+- A year is covered as soon as its row exists, paid or not. A covered year stays covered.
+- Only three things create a row: the first checkout of the year, the first direct purchase at
+  the counter (both take the fee from the wallet, see
+  [Lot 5](/grocery/project/lot-5-wallet)), and an admin recording a payment by hand for a year.
+  Validating or creating a member no longer creates one.
+- `MembershipYearService` locks the member row, reads the year and records it, so two purchases
+  at the same moment record it once.
+- The two amounts (10 € and 5 € by default) live in `membershipFeeSetting`, read and changed by
+  an admin at `admin/membership-fee-settings`. A change applies only to memberships recorded
+  after it. The old `MEMBERSHIP_FEE_DEFAULT_CENTS` setting is gone.
+- An admin can still change one member's amount for a year, and record payments and adjustments
+  for a year. A payment paid from the wallet has the method `wallet`.
+- The member's account shows the current year: recorded or not, the category and the amount.
+  The admin's member page lists the years, newest first.
 
 ### `apps/api/src/modules/catalog`
 

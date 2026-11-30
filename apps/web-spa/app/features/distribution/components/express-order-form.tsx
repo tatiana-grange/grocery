@@ -1,13 +1,18 @@
 import { PageTitle } from '@grocery/ui/components/app'
 import { Button } from '@grocery/ui/components/primitives/button'
 import { Input } from '@grocery/ui/components/primitives/input'
-import type { DistributionProduct } from '@grocery/openapi-generator/client/types.gen'
+import type {
+  DistributionProduct,
+  MembershipCategory,
+} from '@grocery/openapi-generator/client/types.gen'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
+import { MembershipCategoryChoice } from '@/features/common/components/membership-category-choice'
+import { membershipAmountEur } from '@/features/common/utils/membership-amount'
 import { HandoverRecordedNotice } from '@/features/distribution/components/handover-recorded-notice'
 import { DistributionNotice } from '@/features/distribution/components/distribution-notice'
 import {
@@ -42,16 +47,19 @@ export default function ExpressOrderForm() {
   const [lines, setLines] = useState<DraftLine[]>([])
   const [refusal, setRefusal] = useState<RefusalBody | null>(null)
   const [recordedHandoverId, setRecordedHandoverId] = useState<string | null>(null)
+  const [category, setCategory] = useState<MembershipCategory | undefined>()
 
   const { data: member } = useQuery(distributionMemberScreenQueryOptions(memberId))
   const { data: products } = useQuery(sellableProductsQueryOptions(committed))
 
   const eur = (value: number) => t('distribution.eur', { value: value.toFixed(2) })
   const quantityOf = (line: DraftLine) => Number(line.quantity) || 0
-  const totalEur = lines.reduce(
-    (sum, line) => sum + quantityOf(line) * line.product.unitPriceEur,
-    0,
-  )
+  const isMembershipDue = member?.membership.isDue ?? false
+  const membershipEur =
+    member && isMembershipDue ? membershipAmountEur(member.membership, category) : 0
+  const totalEur =
+    lines.reduce((sum, line) => sum + quantityOf(line) * line.product.unitPriceEur, 0) +
+    membershipEur
 
   const addProduct = (product: DistributionProduct) => {
     setSearch('')
@@ -70,12 +78,23 @@ export default function ExpressOrderForm() {
           productId: line.product.id,
           quantity: quantityOf(line),
         })),
+        membershipCategory: isMembershipDue ? category : undefined,
       }),
     onSuccess: (handover) => {
       setRefusal(null)
       setLines([])
+      setCategory(undefined)
       setRecordedHandoverId(handover.id)
-      toast.success(t('distribution.express.success', { amount: eur(handover.totalEur) }))
+      const fee = handover.membershipFee
+      toast.success(
+        fee
+          ? t('distribution.express.successWithMembership', {
+              amount: eur(handover.totalEur + fee.amountEur),
+              year: fee.year,
+              membership: t(`membership.category.${fee.category}`),
+            })
+          : t('distribution.express.success', { amount: eur(handover.totalEur) }),
+      )
       void queryClient.invalidateQueries({ queryKey: ['distribution'] })
       // The sale just charged the member, so any wallet view of them is now behind.
       void queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -185,6 +204,16 @@ export default function ExpressOrderForm() {
         </ul>
       )}
 
+      {member && isMembershipDue ? (
+        <MembershipCategoryChoice
+          year={member.membership.year}
+          householdEur={member.membership.householdEur}
+          singleEur={member.membership.singleEur}
+          value={category}
+          onChange={setCategory}
+        />
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-4 rounded-xl border-2 border-rule bg-kraft/40 p-4 dark:bg-muted">
         <span className="text-base">{t('distribution.order.total')}</span>
         <span
@@ -196,7 +225,9 @@ export default function ExpressOrderForm() {
         <Button
           className="ml-auto h-18 min-w-64 px-8 text-lg"
           data-testid="express-submit"
-          disabled={lines.length === 0 || mutation.isPending}
+          disabled={
+            lines.length === 0 || mutation.isPending || (isMembershipDue && category === undefined)
+          }
           onClick={() => mutation.mutate()}
         >
           {t('distribution.express.validate')}

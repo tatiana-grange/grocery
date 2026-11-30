@@ -16,7 +16,7 @@ export {
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../..')
 
-type Role = 'admin' | 'member' | 'pending' | 'distributor'
+type Role = 'admin' | 'member' | 'pending' | 'distributor' | 'newcomer'
 
 /** Chemin de la session sauvegardée pour un rôle seedé (écrite par `auth.setup.ts`). */
 export function storageStatePath(role: Role): string {

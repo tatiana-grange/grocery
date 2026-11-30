@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  chargedMembershipSchema,
+  membershipCategorySchema,
+} from '../../members/contracts/member.contract'
 
 /** Placeholder id used only in the OpenAPI examples below. */
 const EXAMPLE_UUID = '00000000-0000-4000-8000-000000000000'
@@ -43,6 +47,11 @@ export const handoverSchema = z
     lines: z.array(handoverLineSchema),
     /** So the table can show the receipt without a second call. */
     balanceAfterEur: z.number(),
+    /**
+     * The yearly membership taken with this sale. Set only by the express-order route, when the
+     * member's year was not recorded; null otherwise. The balance above already counts it.
+     */
+    membershipFee: chargedMembershipSchema.nullish(),
   })
   .meta({
     title: 'Handover',
@@ -85,11 +94,14 @@ export const createExpressOrderSchema = z
       )
       .min(1),
     note: z.string().max(500).optional(),
+    membershipCategory: membershipCategorySchema.optional(),
   })
   .meta({
     title: 'CreateExpressOrderInput',
     description:
-      'Built at the table and sent once. Nothing is persisted before this call (FR-016).',
+      'Built at the table and sent once. Nothing is persisted before this call (FR-016). ' +
+      'membershipCategory is needed when the member screen says the yearly membership is due; ' +
+      'sent when the year is already covered, it is ignored.',
     examples: [{ lines: [{ productId: EXAMPLE_UUID, quantity: 1 }] }],
   })
 export type CreateExpressOrderInput = z.infer<typeof createExpressOrderSchema>
@@ -118,6 +130,7 @@ export const HANDOVER_REFUSAL_CODES = [
   'product_not_sellable',
   'already_reversed',
   'cannot_reverse_reversal',
+  'membership_category_required',
 ] as const
 export const handoverRefusalCodeSchema = z.enum(HANDOVER_REFUSAL_CODES).meta({
   title: 'HandoverRefusalCode',

@@ -28,8 +28,10 @@ import { ArrowLeft, ShoppingCart, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { CartLine } from '@grocery/openapi-generator/client/types.gen'
-import { handleMutationError, refusalMessage } from '@/features/common/lib/api-error'
+import type { CartLine, MembershipCategory } from '@grocery/openapi-generator/client/types.gen'
+import { MembershipCategoryChoice } from '@/features/common/components/membership-category-choice'
+import { membershipAmountEur } from '@/features/common/utils/membership-amount'
+import { apiErrorCode, handleMutationError, refusalMessage } from '@/features/common/lib/api-error'
 import { AddToCartControl } from '@/features/cart/components/add-to-cart-control'
 import { CheckoutConfirmation } from '@/features/cart/components/checkout-confirmation'
 import { useCartLineActions } from '@/features/cart/hooks/use-cart-line-actions'
@@ -38,6 +40,12 @@ import { cartQueryOptions, checkout, type CheckoutResult } from '@/features/cart
 import { formatQuantity, selectionUnitLabel } from '@/features/cart/utils/cart-quantity'
 import { NegativeBalanceNotice } from '@/features/wallet/components/negative-balance-notice'
 import { ownWalletQueryOptions } from '@/features/wallet/utils/wallet-queries'
+
+/** The fields of a 409 refusal body this page reads. */
+interface RefusalBody {
+  code?: string
+  shortfallEur?: number
+}
 
 /** A quantity in the line's own unit: a plain count, or a weight that names its unit. */
 function quantityLabel(product: CartLine['product'], quantity: number, t: TFunction) {
@@ -216,20 +224,36 @@ export default function CartPage() {
   const { data: cart, isLoading, isFetching, error, refetch } = useQuery(cartQueryOptions())
   const { data: wallet } = useQuery(ownWalletQueryOptions())
   const [confirmation, setConfirmation] = useState<CheckoutResult | null>(null)
+  const [category, setCategory] = useState<MembershipCategory | undefined>()
   const isBlocked = (wallet?.balanceEur ?? 0) < 0
+  const isMembershipDue = cart?.membership.isDue ?? false
 
   const checkoutMutation = useMutation({
-    mutationFn: checkout,
+    mutationFn: () => checkout(isMembershipDue ? { membershipCategory: category } : undefined),
     onSuccess: (result) => {
       setConfirmation(result)
       void queryClient.invalidateQueries({ queryKey: ['cart'] })
+      // The membership, when it was due, was debited at once: the balance and the account moved.
+      void queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      void queryClient.invalidateQueries({ queryKey: ['members', 'me'] })
     },
     onError: (error) => {
-      // The page may have been loaded before a correction took the balance below zero.
-      const refused = refusalMessage(error, { negative_balance: t('wallet.negative.member') })
+      if (apiErrorCode(error) === 'insufficient_balance') {
+        const shortfallEur = (error as RefusalBody).shortfallEur ?? 0
+        toast.error(t('cart.checkout.insufficientBalance', { amount: shortfallEur.toFixed(2) }))
+        void queryClient.invalidateQueries({ queryKey: ['wallet'] })
+        return
+      }
+      // The page may have been loaded before a correction took the balance below zero, or
+      // before the year changed: ask again with the cart as the server now sees it.
+      const refused = refusalMessage(error, {
+        negative_balance: t('wallet.negative.member'),
+        membership_category_required: t('cart.checkout.membershipCategoryRequired'),
+      })
       if (refused) {
         toast.error(refused)
         void queryClient.invalidateQueries({ queryKey: ['wallet'] })
+        void queryClient.invalidateQueries({ queryKey: ['cart'] })
         return
       }
       handleMutationError(error, toast.error, {
@@ -276,6 +300,8 @@ export default function CartPage() {
   }
 
   const pickups = splitCartByPickup(cart.lines)
+  const membershipEur = isMembershipDue ? membershipAmountEur(cart.membership, category) : 0
+  const totalEur = cart.totalEur + membershipEur
 
   return (
     <div className="space-y-6" data-testid="page-cart">
@@ -321,18 +347,37 @@ export default function CartPage() {
 
           <PendingPickupNotice pickups={pickups} />
 
+          {isMembershipDue && (
+            <MembershipCategoryChoice
+              year={cart.membership.year}
+              householdEur={cart.membership.householdEur}
+              singleEur={cart.membership.singleEur}
+              value={category}
+              onChange={setCategory}
+            />
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-lg font-bold" data-testid="cart-total">
-              {t('cart.total')}: {cart.totalEur.toFixed(2)} €
+              {t('cart.total')}: {totalEur.toFixed(2)} €
             </span>
             <Button
               data-testid="cart-checkout"
-              disabled={checkoutMutation.isPending || isBlocked}
+              disabled={
+                checkoutMutation.isPending ||
+                isBlocked ||
+                (isMembershipDue && category === undefined)
+              }
               onClick={() => checkoutMutation.mutate()}
             >
               {t('cart.checkout.action')}
             </Button>
           </div>
+          {isMembershipDue && category === undefined && (
+            <p className="text-base text-muted-foreground" data-testid="cart-membership-required">
+              {t('membership.chooseRequired')}
+            </p>
+          )}
         </>
       )}
     </div>

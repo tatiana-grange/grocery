@@ -113,12 +113,12 @@ export class DistributionController {
     @TypedBody(createExpressOrderSchema) body: CreateExpressOrderInput,
     @Session() session: LoggedInBetterAuthSession,
   ) {
-    const { handover, balanceAfterCents } = await this.distribution.createExpressOrder(
+    const { handover, balanceAfterCents, membership } = await this.distribution.createExpressOrder(
       memberId,
       body,
       session.user.id,
     )
-    return this.mapper.toHandover(handover, balanceAfterCents, false)
+    return this.mapper.toHandover(handover, balanceAfterCents, false, membership)
   }
 
   /** Orders still to hand over (FR-031–FR-033). */

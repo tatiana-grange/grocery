@@ -4,6 +4,7 @@ import { LoggedInBetterAuthSession } from '../auth/auth.config'
 import { MemberScoped, Session } from '../auth/auth.decorator'
 import { AuthGuard } from '../auth/auth.guard'
 import { InventoryService } from '../inventory/inventory.service'
+import { MembershipYearService } from '../members/membership-year.service'
 import { CartService } from './cart.service'
 import type { Cart } from './entities/cart.entity'
 import {
@@ -13,9 +14,14 @@ import {
   type UpdateCartLineInput,
   updateCartLineSchema,
 } from './contracts/cart.contract'
-import { checkoutResultSchema } from './contracts/order.contract'
+import {
+  type CheckoutInput,
+  checkoutInputSchema,
+  checkoutResultSchema,
+} from './contracts/order.contract'
 import { OrdersMapper } from './orders.mapper'
 import { OrdersService } from './orders.service'
+import { OptionalTypedBody } from '../../common/optional-typed-body'
 import { idParamSchema } from '../../common/route-param'
 
 @TypedController('cart', undefined, { tags: ['Cart'] })
@@ -26,6 +32,7 @@ export class CartController {
     private readonly cartService: CartService,
     private readonly ordersService: OrdersService,
     private readonly inventory: InventoryService,
+    private readonly membershipYear: MembershipYearService,
     private readonly mapper: OrdersMapper,
   ) {}
 
@@ -40,7 +47,8 @@ export class CartController {
       : []
     const levels = await this.inventory.getStockLevels(productIds)
     const quantities = new Map([...levels].map(([id, level]) => [id, level.quantityOnHand]))
-    return this.mapper.toCart(cart, quantities)
+    const membership = await this.membershipYear.readDueStatus(cart.member.id)
+    return this.mapper.toCart(cart, membership, quantities)
   }
 
   @TypedRoute.Get('', cartSchema)
@@ -78,8 +86,11 @@ export class CartController {
   }
 
   @TypedRoute.Post('checkout', checkoutResultSchema)
-  async checkout(@Session() session: LoggedInBetterAuthSession) {
-    const result = await this.ordersService.checkout(session.user.id)
+  async checkout(
+    @Session() session: LoggedInBetterAuthSession,
+    @OptionalTypedBody(checkoutInputSchema) body: CheckoutInput,
+  ) {
+    const result = await this.ordersService.checkout(session.user.id, body)
     return this.mapper.toCheckoutResult(result)
   }
 }

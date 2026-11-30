@@ -558,6 +558,28 @@ export class E2eSeeder extends Seeder {
       em.persist(slot)
     }
 
+    // --- the yearly membership: a member who has not paid it this year ---------------------
+    // Created last so no other member's membership number moves. No membership row, 30,00 € on
+    // the wallet: the first online order or counter sale carries the fee.
+    const { member: nina } = await createMemberData(em, {
+      user: {
+        name: E2E_USERS.newcomer.name,
+        email: E2E_USERS.newcomer.email,
+        emailVerified: true,
+      },
+      password: E2E_PASSWORD,
+      roles: ['member'],
+      status: 'active',
+      withCurrentMembership: false,
+    })
+    const ninaOpening = new WalletEntry()
+    ninaOpening.member = nina
+    ninaOpening.amountCents = 3000
+    ninaOpening.currency = 'EUR'
+    ninaOpening.reason = 'payment_received'
+    ninaOpening.paymentMethod = 'transfer'
+    em.persist(ninaOpening)
+
     // --- restore the canonical password ---------------------------------------------------
     // `POST /api/test/seed/reset` keeps the Better Auth tables, and `createUserData` leaves an
     // existing account's password untouched. A spec that rotates a password (account.spec)

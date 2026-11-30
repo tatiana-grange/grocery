@@ -49,6 +49,21 @@ describe('PurchaseGuard.assertCounterPurchase', () => {
   })
 })
 
+describe('PurchaseGuard.assertFeeCovered', () => {
+  it('refuses a fee the balance does not cover, with the shortfall', async () => {
+    await expect(guardWithBalance(300).assertFeeCovered(em, 'member-1', 500)).rejects.toMatchObject(
+      {
+        status: 409,
+        response: { code: 'insufficient_balance', shortfallEur: 2, balanceEur: 3, totalEur: 5 },
+      },
+    )
+  })
+
+  it('lets a fee equal to the balance through and returns the balance', async () => {
+    await expect(guardWithBalance(500).assertFeeCovered(em, 'member-1', 500)).resolves.toBe(500)
+  })
+})
+
 describe('PurchaseGuard.assertOnlinePurchase', () => {
   it('refuses a negative balance with negative_balance and the balance', async () => {
     await expect(guardWithBalance(-1).assertOnlinePurchase(em, 'member-1')).rejects.toMatchObject({

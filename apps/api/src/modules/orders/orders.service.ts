@@ -2,10 +2,11 @@ import { EntityManager } from '@mikro-orm/core'
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { currentPrice } from '../catalog/catalog.util'
 import { Member } from '../members/entities/member.entity'
+import { MembershipYearService, type DueMembership } from '../members/membership-year.service'
 import { PurchaseGuard } from '../wallet/purchase-guard'
 import type { CartLineInvalidReasonCode } from './cart-line-validity.util'
 import { checkLineValidity } from './cart-line-validity.util'
-import type { OrderingModeChoice } from './contracts/order.contract'
+import type { CheckoutInput, OrderingModeChoice } from './contracts/order.contract'
 import { CartLine } from './entities/cart-line.entity'
 import { Cart } from './entities/cart.entity'
 import { OrderLine } from './entities/order-line.entity'
@@ -19,6 +20,8 @@ export interface DroppedLine {
 export interface CheckoutResult {
   orders: Order[]
   droppedLines: DroppedLine[]
+  /** The yearly membership this checkout took from the wallet; null when the year was covered. */
+  membership: DueMembership | null
 }
 
 @Injectable()
@@ -26,6 +29,7 @@ export class OrdersService {
   constructor(
     private readonly em: EntityManager,
     private readonly guard: PurchaseGuard,
+    private readonly membershipYear: MembershipYearService,
   ) {}
 
   /**
@@ -33,13 +37,17 @@ export class OrdersService {
    * the rest by ordering type, and creates one Order + its OrderLines per group with a price
    * snapshot taken now (not the price the line showed in the cart) — then empties the cart.
    * All in one transaction (data-model.md "Cross-entity rules").
+   *
+   * When the member's membership for the Paris year is not recorded, the checkout also carries
+   * it: the member row is locked, the category is required, the balance must cover the fee, and
+   * the fee, the year and its payment are written with the orders. Any refusal writes nothing.
    */
-  async checkout(userId: string): Promise<CheckoutResult> {
+  async checkout(userId: string, input: CheckoutInput = {}): Promise<CheckoutResult> {
     return this.em.transactional(async (em) => {
       const member = await em.findOne(Member, { user: userId })
       if (!member) throw new NotFoundException('Member not found')
-      // Checkout charges nothing, so it takes no lock: the counter checks the balance again,
-      // under the member lock, when the goods are handed over.
+      // The products are charged at the handover, so this step takes no lock: the counter checks
+      // the balance again, under the member lock, when the goods are handed over.
       await this.guard.assertOnlinePurchase(em, member.id)
 
       const cart = await em.findOne(
@@ -64,6 +72,13 @@ export class OrdersService {
       if (validLines.length === 0) {
         throw new ConflictException('Your cart has nothing left to check out')
       }
+
+      // The fee is debited now, so this is where the member row is locked and the balance read.
+      const due = await this.membershipYear.resolveDue(em, {
+        memberId: member.id,
+        category: input.membershipCategory,
+      })
+      if (due) await this.guard.assertFeeCovered(em, member.id, due.amountCents)
 
       const groups: Map<OrderingModeChoice, CartLine[]> = Map.groupBy(
         validLines,
@@ -104,8 +119,10 @@ export class OrdersService {
 
       for (const line of cart.lines.getItems()) cart.lines.remove(line)
 
+      if (due) this.membershipYear.recordWalletPayment(em, due, userId)
+
       await em.flush()
-      return { orders, droppedLines }
+      return { orders, droppedLines, membership: due }
     })
   }
 }

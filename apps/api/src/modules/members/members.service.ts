@@ -40,6 +40,7 @@ import { MembershipPayment } from './entities/membership-payment.entity'
 import { Member } from './entities/member.entity'
 import { MembersMapper } from './members.mapper'
 import { buildMembershipSmsText } from './membership-sms'
+import { MembershipYearService } from './membership-year.service'
 import {
   PHONE_EMAIL_DOMAIN,
   generateMembershipNumber,
@@ -70,6 +71,7 @@ export class MembersService {
     private readonly em: EntityManager,
     private readonly emailService: EmailService,
     private readonly smsService: SmsService,
+    private readonly membershipYear: MembershipYearService,
   ) {}
 
   /**
@@ -161,8 +163,9 @@ export class MembersService {
 
   /**
    * Member ids whose derived fee state matches. Computed in SQL because the state depends on
-   * the sum of payment rows against the expected amount — a member with no fee row yet counts
-   * as "unpaid", matching the fallback in `MembersMapper.toMembersList`.
+   * the sum of payment rows against the expected amount, for the current year — a member with no
+   * membership row for it counts as "unpaid", matching the fallback in
+   * `MembersMapper.toMembersList`.
    */
   private async memberIdsByFeeState(state: MembershipFeeState): Promise<string[]> {
     const rows: Array<{ memberId: string; expected: number; paid: number }> = await this.em
@@ -172,9 +175,10 @@ export class MembersService {
                 coalesce(f."expectedAmountCents", 0)::int as "expected",
                 coalesce(sum(p."amountCents"), 0)::int as "paid"
            from "member" m
-           left join "membershipFee" f on f."memberId" = m."id"
+           left join "membershipFee" f on f."memberId" = m."id" and f."year" = ?
            left join "membershipPayment" p on p."feeId" = f."id"
           group by m."id", f."expectedAmountCents"`,
+        [this.membershipYear.currentYear()],
       )
     return rows
       .filter((row) => MembersMapper.deriveFeeState(row.expected, row.paid) === state)
@@ -192,9 +196,8 @@ export class MembersService {
   }
 
   /**
-   * Admin-created member: makes the auth user + credential account + `Member` row (+ fee row
-   * if active) in one transaction. No password is set — the person uses "forgot password" to
-   * choose one, which works because the admin vouches for the identifier (marked verified).
+   * Admin-created member: makes the auth user + credential account + `Member` row in one transaction. No password is set — the person uses "forgot password"
+   * to choose one, which works because the admin vouches for the identifier (marked verified).
    *
    * The whole transaction is retried on a unique-constraint violation: a membership-number
    * collision with a concurrent sign-up, or an email/phone another request created a beat
@@ -262,11 +265,7 @@ export class MembersService {
         member.statusChanges.add(activation)
         member.status = 'active'
         member.joinedAt = new Date()
-
-        const fee = new MembershipFee()
-        fee.member = member
-        fee.expectedAmountCents = config.members.membershipFeeDefaultCents
-        em.persist([activation, fee])
+        em.persist(activation)
       }
 
       await em.flush()
@@ -281,7 +280,7 @@ export class MembersService {
 
     const fees = await this.em.find(
       MembershipFee,
-      { member: { $in: memberIds } },
+      { member: { $in: memberIds }, year: this.membershipYear.currentYear() },
       { populate: ['payments'] },
     )
     for (const fee of fees) {
@@ -291,13 +290,25 @@ export class MembersService {
     return result
   }
 
-  async getFeeForMember(memberId: string): Promise<MembershipFee | undefined> {
+  async getFeeForMember(
+    memberId: string,
+    year = this.membershipYear.currentYear(),
+  ): Promise<MembershipFee | undefined> {
     return (
       (await this.em.findOne(
         MembershipFee,
-        { member: memberId },
+        { member: memberId, year },
         { populate: ['payments', 'payments.recordedByUser'] },
       )) ?? undefined
+    )
+  }
+
+  /** Every year the member has a membership for, with its payments. */
+  async listMemberships(memberId: string): Promise<MembershipFee[]> {
+    return this.em.find(
+      MembershipFee,
+      { member: memberId },
+      { populate: ['payments', 'payments.recordedByUser'], orderBy: { year: QueryOrder.DESC } },
     )
   }
 
@@ -341,18 +352,24 @@ export class MembersService {
   // Membership fee
   // -----------------------------------------------------------------------------------------------
 
-  private async requireFee(memberId: string): Promise<MembershipFee> {
-    const fee = await this.em.findOne(
-      MembershipFee,
-      { member: memberId },
-      { populate: ['payments', 'payments.recordedByUser'] },
-    )
-    if (!fee) throw new NotFoundException('This member has no fee record yet')
+  /** The year a route names, or the current one; a year too far ahead is a 400. */
+  private resolveYear(year: number | undefined): number {
+    if (year === undefined) return this.membershipYear.currentYear()
+    this.membershipYear.assertYearAllowed(year)
+    return year
+  }
+
+  private async requireFee(
+    memberId: string,
+    year = this.membershipYear.currentYear(),
+  ): Promise<MembershipFee> {
+    const fee = await this.getFeeForMember(memberId, year)
+    if (!fee) throw new NotFoundException(`This member has no membership for ${year}`)
     return fee
   }
 
   /**
-   * Sets the expected fee. The optimistic-lock token is the *member* version, not the fee
+   * Sets the expected fee of a year (the current one by default). The optimistic-lock token is the *member* version, not the fee
    * version: the back office edits this from the member detail page, which only ever loads
    * `member.version` (the fee row's version is never exposed to the client). Touching the
    * member row keeps that version moving in step with fee edits.
@@ -367,8 +384,13 @@ export class MembersService {
         )
       }
 
-      const fee = await em.findOne(MembershipFee, { member: memberId }, { populate: ['payments'] })
-      if (!fee) throw new NotFoundException('This member has no fee record yet')
+      const year = this.resolveYear(input.year)
+      const fee = await em.findOne(
+        MembershipFee,
+        { member: memberId, year },
+        { populate: ['payments'] },
+      )
+      if (!fee) throw new NotFoundException(`This member has no membership for ${year}`)
 
       fee.expectedAmountCents = input.expectedAmountCents
       member.updatedAt = new Date()
@@ -377,27 +399,55 @@ export class MembersService {
     })
   }
 
+  /**
+   * Records a payment or an adjustment against a year's membership (the current year by default).
+   * A payment for a year with no membership creates it, at the current amount of the category the
+   * admin named. The member row is locked first, the same lock a purchase takes, so a hand
+   * recording and a purchase at the same moment never write two rows for one year.
+   */
   async recordFeePayment(
     memberId: string,
     input: RecordFeePaymentInput,
     adminUserId: string,
   ): Promise<MembershipFee> {
-    const fee = await this.requireFee(memberId)
-    const payment = new MembershipPayment()
-    payment.fee = fee
-    payment.kind = input.kind
-    payment.amountCents = input.amountCents
-    payment.method = input.method
-    payment.paidAt = input.paidAt
-    payment.note = input.note ?? undefined
-    payment.recordedByUser = this.em.getReference(User, adminUserId)
-    this.em.persist(payment)
-    await this.em.flush()
-    return this.requireFee(memberId)
+    const year = this.resolveYear(input.year)
+    await this.em.transactional(async (em) => {
+      await this.membershipYear.lockMember(em, memberId)
+
+      let fee = await em.findOne(MembershipFee, { member: memberId, year })
+      if (!fee) {
+        if (input.kind === 'adjustment') {
+          throw new NotFoundException(`This member has no membership for ${year}`)
+        }
+        if (!input.category) {
+          throw new BadRequestException(
+            `Choose a category: this member has no membership for ${year}`,
+          )
+        }
+        fee = new MembershipFee()
+        fee.member = em.getReference(Member, memberId)
+        fee.year = year
+        fee.category = input.category
+        fee.expectedAmountCents = await this.membershipYear.amountFor(em, input.category)
+        em.persist(fee)
+      }
+
+      const payment = new MembershipPayment()
+      payment.fee = fee
+      payment.kind = input.kind
+      payment.amountCents = input.amountCents
+      payment.method = input.method
+      payment.paidAt = input.paidAt
+      payment.note = input.note ?? undefined
+      payment.recordedByUser = em.getReference(User, adminUserId)
+      em.persist(payment)
+      await em.flush()
+    })
+    return this.requireFee(memberId, year)
   }
 
-  async listFeePayments(memberId: string): Promise<MembershipPayment[]> {
-    const fee = await this.requireFee(memberId)
+  async listFeePayments(memberId: string, year?: number): Promise<MembershipPayment[]> {
+    const fee = await this.requireFee(memberId, this.resolveYear(year))
     return [...fee.payments.getItems()].sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
   }
 
@@ -410,15 +460,6 @@ export class MembersService {
 
     this.transitionStatus(member, 'active', { changedByUserId: adminUserId })
     member.joinedAt ??= new Date()
-
-    // Ensure a membership-fee row exists once the member is active.
-    const existingFee = await this.em.findOne(MembershipFee, { member: member.id })
-    if (!existingFee) {
-      const fee = new MembershipFee()
-      fee.member = member
-      fee.expectedAmountCents = config.members.membershipFeeDefaultCents
-      this.em.persist(fee)
-    }
 
     await this.em.flush()
     await this.runPostCommit('Member validation notification', () =>

@@ -31,12 +31,39 @@ export const membershipPaymentKindSchema = z.enum(MEMBERSHIP_PAYMENT_KINDS).meta
 })
 export type MembershipPaymentKind = z.infer<typeof membershipPaymentKindSchema>
 
-export const MEMBERSHIP_PAYMENT_METHODS = ['cash', 'transfer', 'other'] as const
+export const MEMBERSHIP_CATEGORIES = ['household', 'single'] as const
+export const membershipCategorySchema = z.enum(MEMBERSHIP_CATEGORIES).meta({
+  title: 'MembershipCategory',
+  description: 'A membership is for a whole household or for a single person',
+  examples: ['household'],
+})
+export type MembershipCategory = z.infer<typeof membershipCategorySchema>
+
+/** What an admin can type in by hand. `wallet` is only ever written by a purchase. */
+export const MANUAL_MEMBERSHIP_PAYMENT_METHODS = ['cash', 'transfer', 'other'] as const
+export const manualMembershipPaymentMethodSchema = z.enum(MANUAL_MEMBERSHIP_PAYMENT_METHODS).meta({
+  title: 'ManualMembershipPaymentMethod',
+  description: 'How a membership fee reached the cooperative by hand',
+})
+export type ManualMembershipPaymentMethod = z.infer<typeof manualMembershipPaymentMethodSchema>
+
+export const MEMBERSHIP_PAYMENT_METHODS = [...MANUAL_MEMBERSHIP_PAYMENT_METHODS, 'wallet'] as const
 export const membershipPaymentMethodSchema = z.enum(MEMBERSHIP_PAYMENT_METHODS).meta({
   title: 'MembershipPaymentMethod',
-  description: 'How a membership-fee payment was made ("online" is reserved for lot 5)',
+  description:
+    'How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet ' +
+    'by a purchase.',
 })
 export type MembershipPaymentMethod = z.infer<typeof membershipPaymentMethodSchema>
+
+export const MEMBERSHIP_REFUSAL_CODES = ['membership_category_required'] as const
+export const membershipRefusalSchema = z.enum(MEMBERSHIP_REFUSAL_CODES).meta({
+  title: 'MembershipRefusal',
+  description:
+    'Why a purchase was refused for a membership reason. Carried in the 409 body beside ' +
+    'statusCode, so the client can branch on it.',
+})
+export type MembershipRefusal = z.infer<typeof membershipRefusalSchema>
 
 export const USER_ROLES = ['member', 'distributor', 'admin'] as const
 export const userRoleSchema = z.enum(USER_ROLES).meta({
@@ -79,13 +106,19 @@ export type MemberIdentifiers = z.infer<typeof memberIdentifiersSchema>
 
 export const feeSummarySchema = z
   .object({
+    year: z.number().int(),
+    category: membershipCategorySchema.nullish(),
+    /** False when the member has no membership for the year: nothing is expected or paid yet. */
+    isRecorded: z.boolean(),
     expectedAmountCents: z.number().int().nonnegative(),
     paidAmountCents: z.number().int(),
     state: membershipFeeStateSchema,
   })
   .meta({
     title: 'FeeSummary',
-    description: 'Membership-fee expectation, total paid, and derived state',
+    description:
+      'The membership of one calendar year (the current one unless a route says otherwise): ' +
+      'its category, the expected amount, the total paid, and the derived state',
   })
 
 export type FeeSummary = z.infer<typeof feeSummarySchema>
@@ -133,10 +166,29 @@ export const memberPaymentSchema = z
     description: 'One recorded membership-fee payment or adjustment',
   })
 
+export const membershipYearSchema = z
+  .object({
+    year: z.number().int(),
+    category: membershipCategorySchema.nullish(),
+    expectedAmountCents: z.number().int().nonnegative(),
+    paidAmountCents: z.number().int(),
+    state: membershipFeeStateSchema,
+    payments: z.array(memberPaymentSchema),
+  })
+  .meta({
+    title: 'MembershipYear',
+    description: 'The membership of one calendar year, with the payments recorded against it',
+  })
+
+export type MembershipYear = z.infer<typeof membershipYearSchema>
+
 export const memberDetailSchema = memberSelfSchema
   .extend({
     statusHistory: z.array(memberStatusChangeSchema),
+    /** The current year's payments. */
     payments: z.array(memberPaymentSchema),
+    /** Every year the member has a membership for, newest first. */
+    memberships: z.array(membershipYearSchema),
   })
   .meta({ title: 'MemberDetail', description: 'Full back-office view of a member' })
 
@@ -233,15 +285,44 @@ export const updateProfileSchema = memberProfileSchema
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
+/**
+ * A membership year an admin can name: an integer from 2020. The service refuses a year more
+ * than one past the current Paris year, with its own clock.
+ */
+export const membershipYearNumberSchema = z
+  .number()
+  .int()
+  .min(2020)
+  .meta({
+    title: 'MembershipYearNumber',
+    description:
+      'A calendar year, from 2020. A year more than one past the current Paris year is ' +
+      'refused with 400.',
+    examples: [2026],
+  })
+
+/** The same year, read from a query string. */
+export const membershipYearNumberQuerySchema = z.coerce
+  .number()
+  .pipe(membershipYearNumberSchema)
+  .optional()
+  .meta({
+    title: 'MembershipYearQuery',
+    description: 'The membership year to read; the current Paris year when absent',
+  })
+
 export const setFeeSchema = z
   .object({
     expectedAmountCents: z.number().int().nonnegative(),
     version: z.number().int(),
+    year: membershipYearNumberSchema.optional(),
   })
   .meta({
     title: 'SetMembershipFee',
     description:
-      'Set the expected membership fee for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409.',
+      'Set the expected membership fee of a year (the current year unless `year` is sent) for a ' +
+      'member (the "variable fee"). Send the member version you loaded — a stale value ' +
+      'returns 409. Answers 404 when the member has no membership for that year.',
     examples: [{ expectedAmountCents: 2000, version: 1 }],
   })
 
@@ -254,9 +335,11 @@ export const recordFeePaymentSchema = z
       .number()
       .int()
       .refine((value) => value !== 0, 'amount must be non-zero'),
-    method: membershipPaymentMethodSchema,
+    method: manualMembershipPaymentMethodSchema,
     paidAt: z.coerce.date(),
     note: z.string().nullish(),
+    year: membershipYearNumberSchema.optional(),
+    category: membershipCategorySchema.optional(),
   })
   .refine(
     (data) => data.kind === 'adjustment' || data.amountCents > 0,
@@ -264,7 +347,11 @@ export const recordFeePaymentSchema = z
   )
   .meta({
     title: 'RecordFeePayment',
-    description: 'Record a membership-fee payment (positive) or an adjustment (any non-zero)',
+    description:
+      'Record a membership-fee payment (positive) or an adjustment (any non-zero) for a year ' +
+      '(the current year unless `year` is sent). A payment for a year with no membership ' +
+      'creates it and needs a `category`, at the current amount of that category; an ' +
+      'adjustment needs an existing membership (404 otherwise).',
     examples: [{ kind: 'payment', amountCents: 1000, method: 'cash', paidAt: '2026-09-02' }],
   })
 
@@ -272,7 +359,7 @@ export type RecordFeePaymentInput = z.infer<typeof recordFeePaymentSchema>
 
 export const feePaymentsListSchema = z.array(memberPaymentSchema).meta({
   title: 'FeePaymentsList',
-  description: 'All recorded payments and adjustments against a member’s fee',
+  description: 'All recorded payments and adjustments against a member’s membership of a year',
 })
 
 // -------------------------------------------------------------------------------------------------
@@ -332,3 +419,55 @@ export type MemberFiltering = z.infer<typeof memberFilteringSchema>
 
 export const memberPaginationSchema = createPaginationQuerySchema()
 export type MemberPagination = z.infer<typeof memberPaginationSchema>
+
+// -------------------------------------------------------------------------------------------------
+// The yearly membership, as a purchase sees it
+// -------------------------------------------------------------------------------------------------
+
+export const membershipFeeAmountsSchema = z
+  .object({
+    householdAmountCents: z.number().int().positive(),
+    singleAmountCents: z.number().int().positive(),
+  })
+  .meta({
+    title: 'MembershipFeeAmounts',
+    description:
+      'The two yearly membership amounts of the cooperative, in cents. A change applies to ' +
+      'memberships recorded after it.',
+    examples: [{ householdAmountCents: 1000, singleAmountCents: 500 }],
+  })
+
+export type MembershipFeeAmounts = z.infer<typeof membershipFeeAmountsSchema>
+
+/** What a purchase shows: whether the year is due and the two amounts, in euros. */
+export const membershipDueSchema = z
+  .object({
+    year: z.number().int(),
+    isDue: z.boolean(),
+    householdEur: z.number().positive(),
+    singleEur: z.number().positive(),
+  })
+  .meta({
+    title: 'MembershipDue',
+    description:
+      'Whether the current year’s membership is still to be paid with the next purchase, and ' +
+      'the amount of each category, in euros',
+    examples: [{ year: 2026, isDue: true, householdEur: 10, singleEur: 5 }],
+  })
+
+export type MembershipDue = z.infer<typeof membershipDueSchema>
+
+/** The fee a purchase took. */
+export const chargedMembershipSchema = z
+  .object({
+    year: z.number().int(),
+    category: membershipCategorySchema,
+    amountEur: z.number().positive(),
+  })
+  .meta({
+    title: 'ChargedMembership',
+    description: 'The yearly membership a purchase took from the member’s wallet',
+    examples: [{ year: 2026, category: 'single', amountEur: 5 }],
+  })
+
+export type ChargedMembership = z.infer<typeof chargedMembershipSchema>

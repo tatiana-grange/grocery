@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { membershipDueSchema } from '../../members/contracts/member.contract'
 import {
   productPricingUnitSchema,
   productSaleModeSchema,
@@ -48,9 +49,15 @@ export const cartSchema = z
     id: z.string().uuid(),
     lines: z.array(cartLineSchema),
     totalEur: z.number().nonnegative(),
+    membership: membershipDueSchema,
     version: z.number().int(),
   })
-  .meta({ title: 'Cart', description: 'The sum of its valid lines' })
+  .meta({
+    title: 'Cart',
+    description:
+      'The sum of its valid lines. membership says whether the yearly membership is due with ' +
+      'the next checkout; it is not part of totalEur and not a line.',
+  })
 
 export type Cart = z.infer<typeof cartSchema>
 

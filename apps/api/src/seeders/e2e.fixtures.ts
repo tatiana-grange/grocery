@@ -21,6 +21,11 @@ export const E2E_USERS = {
   pwtest: { email: 'pwtest@e2e.local', name: 'Percy Password' },
   /** Lot 4: holds `member,distributor` — runs a distribution, reaches no admin screen. */
   distributor: { email: 'distributor@e2e.local', name: 'Dina Distributor' },
+  /**
+   * Active member with no membership for the current year and 30,00 € on her wallet: her first
+   * purchase of the year carries the membership, online or at the counter.
+   */
+  newcomer: { email: 'newcomer@e2e.local', name: 'Nina Newcomer' },
 } as const
 
 export type E2eUserKey = keyof typeof E2E_USERS

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import { centsToEur } from '../catalog/catalog.util'
 import type { Member } from '../members/entities/member.entity'
+import { MembershipMapper } from '../members/membership.mapper'
+import type { DueMembership } from '../members/membership-year.service'
 import type { OrderLine } from '../orders/entities/order-line.entity'
 import type { Order } from '../orders/entities/order.entity'
 import type {
@@ -124,6 +126,7 @@ export class DistributionMapper {
       orders: screen.orders.map((order) =>
         this.toOrder(order, screen.stockByProduct, screen.settledOrderLineIds),
       ),
+      membership: MembershipMapper.toMembershipDue(screen.membership),
     }
   }
 
@@ -143,7 +146,12 @@ export class DistributionMapper {
     }
   }
 
-  toHandover(handover: Handover, balanceAfterCents: number, isReversed: boolean): HandoverContract {
+  toHandover(
+    handover: Handover,
+    balanceAfterCents: number,
+    isReversed: boolean,
+    membership: DueMembership | null = null,
+  ): HandoverContract {
     return {
       id: handover.id,
       orderId: handover.order.id,
@@ -159,6 +167,7 @@ export class DistributionMapper {
         ? handover.lines.getItems().map((line) => this.toHandoverLine(line))
         : [],
       balanceAfterEur: centsToEur(balanceAfterCents),
+      membershipFee: membership ? MembershipMapper.toChargedMembership(membership) : null,
     }
   }
 

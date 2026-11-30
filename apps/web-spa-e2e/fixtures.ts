@@ -21,7 +21,7 @@ export const test = base.extend<E2eFixtures>({
   },
 })
 
-type Role = 'admin' | 'member' | 'pending' | 'distributor'
+type Role = 'admin' | 'member' | 'pending' | 'distributor' | 'newcomer'
 
 /** Raccourci pour les specs authentifiées : `test.use(withRole('admin'))`. */
 export function withRole(role: Role) {

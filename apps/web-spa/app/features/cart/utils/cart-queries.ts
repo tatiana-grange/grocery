@@ -8,13 +8,15 @@ import {
 import type {
   CartControllerAddLineData,
   CartControllerUpdateLineData,
+  CheckoutInput,
   CheckoutResult,
 } from '@grocery/openapi-generator/client/types.gen'
 import { unwrap } from '@/lib/api-client'
 
 export type { CheckoutResult } from '@grocery/openapi-generator/client/types.gen'
 
-export const checkout = async (): Promise<CheckoutResult> => unwrap(await cartControllerCheckout())
+export const checkout = async (body?: CheckoutInput): Promise<CheckoutResult> =>
+  unwrap(await cartControllerCheckout({ body }))
 
 export function cartQueryOptions() {
   return {

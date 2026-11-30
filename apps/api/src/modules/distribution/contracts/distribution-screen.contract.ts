@@ -8,7 +8,7 @@ import {
   productSaleModeSchema,
   productSelectionUnitSchema,
 } from '../../catalog/contracts/product.contract'
-import { memberStatusSchema } from '../../members/contracts/member.contract'
+import { memberStatusSchema, membershipDueSchema } from '../../members/contracts/member.contract'
 import { orderingModeChoiceSchema } from '../../orders/contracts/order.contract'
 
 export const NOT_READY_REASON_CODES = ['awaiting_reception'] as const
@@ -87,6 +87,8 @@ export type DistributionOrder = z.infer<typeof distributionOrderSchema>
 export const distributionMemberScreenSchema = distributionMemberSummarySchema
   .extend({
     orders: z.array(distributionOrderSchema),
+    /** Due when the member has no membership for the year: the next express sale carries it. */
+    membership: membershipDueSchema,
   })
   .meta({
     title: 'DistributionMemberScreen',

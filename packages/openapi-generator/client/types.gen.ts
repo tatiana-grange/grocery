@@ -232,42 +232,6 @@ export type RefundInput = {
 };
 
 /**
- * RecordHandoverInput
- *
- * What was actually handed over. Lines left out stay outstanding for a later distribution.
- */
-export type RecordHandoverInput = {
-    version: number;
-    lines: Array<{
-        orderLineId: string;
-        handedQuantity: number;
-    }>;
-    note?: string;
-};
-
-/**
- * CreateExpressOrderInput
- *
- * Built at the table and sent once. Nothing is persisted before this call (FR-016).
- */
-export type CreateExpressOrderInput = {
-    lines: Array<{
-        productId: string;
-        quantity: number;
-    }>;
-    note?: string;
-};
-
-/**
- * ReverseHandoverInput
- *
- * The reason for the correction, kept with the reversing entry (FR-029).
- */
-export type ReverseHandoverInput = {
-    note: string;
-};
-
-/**
  * CreateMember
  *
  * An administrator creates a member directly. The person receives no password — they use "forgot password" to set one.
@@ -319,24 +283,27 @@ export type UpdateMemberProfile = {
 /**
  * SetMembershipFee
  *
- * Set the expected membership fee for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409.
+ * Set the expected membership fee of a year (the current year unless `year` is sent) for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409. Answers 404 when the member has no membership for that year.
  */
 export type SetMembershipFee = {
     expectedAmountCents: number;
     version: number;
+    year?: MembershipYearNumber;
 };
 
 /**
  * RecordFeePayment
  *
- * Record a membership-fee payment (positive) or an adjustment (any non-zero)
+ * Record a membership-fee payment (positive) or an adjustment (any non-zero) for a year (the current year unless `year` is sent). A payment for a year with no membership creates it and needs a `category`, at the current amount of that category; an adjustment needs an existing membership (404 otherwise).
  */
 export type RecordFeePayment = {
     kind: MembershipPaymentKind;
     amountCents: number;
-    method: MembershipPaymentMethod;
+    method: ManualMembershipPaymentMethod;
     paidAt: string;
     note?: string | null;
+    year?: MembershipYearNumber;
+    category?: MembershipCategory;
 };
 
 /**
@@ -387,6 +354,53 @@ export type MembershipIntake = {
 };
 
 /**
+ * MembershipFeeAmounts
+ *
+ * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+ */
+export type MembershipFeeAmounts = {
+    householdAmountCents: number;
+    singleAmountCents: number;
+};
+
+/**
+ * RecordHandoverInput
+ *
+ * What was actually handed over. Lines left out stay outstanding for a later distribution.
+ */
+export type RecordHandoverInput = {
+    version: number;
+    lines: Array<{
+        orderLineId: string;
+        handedQuantity: number;
+    }>;
+    note?: string;
+};
+
+/**
+ * CreateExpressOrderInput
+ *
+ * Built at the table and sent once. Nothing is persisted before this call (FR-016). membershipCategory is needed when the member screen says the yearly membership is due; sent when the year is already covered, it is ignored.
+ */
+export type CreateExpressOrderInput = {
+    lines: Array<{
+        productId: string;
+        quantity: number;
+    }>;
+    note?: string;
+    membershipCategory?: MembershipCategory;
+};
+
+/**
+ * ReverseHandoverInput
+ *
+ * The reason for the correction, kept with the reversing entry (FR-029).
+ */
+export type ReverseHandoverInput = {
+    note: string;
+};
+
+/**
  * AddCartLine
  *
  * quantity is a piece count (integer) for a unit-sale product, or kilograms (up to 3 decimals) for a by-weight product
@@ -404,6 +418,15 @@ export type AddCartLine = {
  */
 export type UpdateCartLine = {
     quantity: number;
+};
+
+/**
+ * CheckoutInput
+ *
+ * Needed only when the cart shows the yearly membership as due: the category chosen. Sent when the year is already covered, it is ignored.
+ */
+export type CheckoutInput = {
+    membershipCategory?: MembershipCategory;
 };
 
 /**
@@ -1143,9 +1166,9 @@ export type WalletEntryList = {
         /**
          * WalletEntryReason
          *
-         * Why the money moved. handover_charge, payment_correction and refund are negative; the others are positive. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
+         * Why the money moved. handover_charge, payment_correction, refund and membership_fee are negative; the others are positive. membership_fee is the yearly membership taken from the wallet by a purchase. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
          */
-        reason: 'handover_charge' | 'payment_received' | 'handover_reversal' | 'online_topup' | 'payment_correction' | 'refund';
+        reason: 'handover_charge' | 'payment_received' | 'handover_reversal' | 'online_topup' | 'payment_correction' | 'refund' | 'membership_fee';
         paymentMethod?: 'cash' | 'cheque' | 'transfer' | 'online' | null;
         handoverId?: string | null;
         recordedBy?: string | null;
@@ -1185,7 +1208,7 @@ export type WalletEntry = {
 /**
  * WalletEntryReason
  *
- * Why the money moved. handover_charge, payment_correction and refund are negative; the others are positive. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
+ * Why the money moved. handover_charge, payment_correction, refund and membership_fee are negative; the others are positive. membership_fee is the yearly membership taken from the wallet by a purchase. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
  */
 export const WalletEntryReason = {
     HANDOVER_CHARGE: 'handover_charge',
@@ -1193,15 +1216,318 @@ export const WalletEntryReason = {
     HANDOVER_REVERSAL: 'handover_reversal',
     ONLINE_TOPUP: 'online_topup',
     PAYMENT_CORRECTION: 'payment_correction',
-    REFUND: 'refund'
+    REFUND: 'refund',
+    MEMBERSHIP_FEE: 'membership_fee'
 } as const;
 
 /**
  * WalletEntryReason
  *
- * Why the money moved. handover_charge, payment_correction and refund are negative; the others are positive. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
+ * Why the money moved. handover_charge, payment_correction, refund and membership_fee are negative; the others are positive. membership_fee is the yearly membership taken from the wallet by a purchase. online_topup is money paid through the online payment provider. payment_correction reverses a payment staff recorded by mistake. refund is money given back to the member by hand and only recorded here.
  */
 export type WalletEntryReason = typeof WalletEntryReason[keyof typeof WalletEntryReason];
+
+/**
+ * MembersList
+ *
+ * A paginated list of members
+ */
+export type MembersList = {
+    data: Array<MemberListItem>;
+    meta: {
+        offset: number;
+        pageSize: number;
+        itemCount: number;
+        hasMore: boolean;
+    };
+};
+
+/**
+ * MemberListItem
+ *
+ * A member as shown in the back-office list
+ */
+export type MemberListItem = {
+    id: string;
+    membershipNumber: string;
+    name: string;
+    email?: string | null;
+    phoneNumber?: string | null;
+    /**
+     * MemberStatus
+     *
+     * Lifecycle status of a cooperative member
+     */
+    status: 'pending' | 'active' | 'rejected' | 'terminated';
+    roles: Array<'member' | 'distributor' | 'admin'>;
+    /**
+     * MembershipFeeState
+     *
+     * Derived from the sum of recorded payments against the expected amount
+     */
+    feeState: 'unpaid' | 'partly_paid' | 'paid';
+    createdAt: string;
+};
+
+/**
+ * MemberStatus
+ *
+ * Lifecycle status of a cooperative member
+ */
+export const MemberStatus = {
+    PENDING: 'pending',
+    ACTIVE: 'active',
+    REJECTED: 'rejected',
+    TERMINATED: 'terminated'
+} as const;
+
+/**
+ * MemberStatus
+ *
+ * Lifecycle status of a cooperative member
+ */
+export type MemberStatus = typeof MemberStatus[keyof typeof MemberStatus];
+
+/**
+ * UserRole
+ *
+ * Access role. "admin" is a superset of "member". "distributor" opens the distribution table and nothing else; an admin reaches it without holding the role.
+ */
+export const UserRole = {
+    MEMBER: 'member',
+    DISTRIBUTOR: 'distributor',
+    ADMIN: 'admin'
+} as const;
+
+/**
+ * UserRole
+ *
+ * Access role. "admin" is a superset of "member". "distributor" opens the distribution table and nothing else; an admin reaches it without holding the role.
+ */
+export type UserRole = typeof UserRole[keyof typeof UserRole];
+
+/**
+ * MembershipFeeState
+ *
+ * Derived from the sum of recorded payments against the expected amount
+ */
+export const MembershipFeeState = {
+    UNPAID: 'unpaid',
+    PARTLY_PAID: 'partly_paid',
+    PAID: 'paid'
+} as const;
+
+/**
+ * MembershipFeeState
+ *
+ * Derived from the sum of recorded payments against the expected amount
+ */
+export type MembershipFeeState = typeof MembershipFeeState[keyof typeof MembershipFeeState];
+
+/**
+ * MemberDetail
+ *
+ * Full back-office view of a member
+ */
+export type MemberDetail = {
+    id: string;
+    membershipNumber: string;
+    name: string;
+    identifiers: MemberIdentifiers;
+    status: MemberStatus;
+    roles: Array<UserRole>;
+    profile: MemberProfile;
+    fee: FeeSummary;
+    joinedAt?: string | null;
+    version: number;
+    statusHistory: Array<MemberStatusChange>;
+    payments: Array<MemberPayment>;
+    memberships: Array<MembershipYear>;
+};
+
+/**
+ * MemberIdentifiers
+ *
+ * The email and/or phone the account signs in with
+ */
+export type MemberIdentifiers = {
+    email?: string | null;
+    emailVerified: boolean;
+    phoneNumber?: string | null;
+    phoneNumberVerified: boolean;
+};
+
+/**
+ * MemberProfile
+ *
+ * A member’s editable personal details
+ */
+export type MemberProfile = {
+    addressLine1?: string | null;
+    addressLine2?: string | null;
+    postalCode?: string | null;
+    city?: string | null;
+    phone?: string | null;
+};
+
+/**
+ * FeeSummary
+ *
+ * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
+ */
+export type FeeSummary = {
+    year: number;
+    category?: 'household' | 'single' | null;
+    isRecorded: boolean;
+    expectedAmountCents: number;
+    paidAmountCents: number;
+    /**
+     * MembershipFeeState
+     *
+     * Derived from the sum of recorded payments against the expected amount
+     */
+    state: 'unpaid' | 'partly_paid' | 'paid';
+};
+
+/**
+ * MemberStatusChange
+ *
+ * One entry in a member’s status history
+ */
+export type MemberStatusChange = {
+    fromStatus?: 'pending' | 'active' | 'rejected' | 'terminated' | null;
+    /**
+     * MemberStatus
+     *
+     * Lifecycle status of a cooperative member
+     */
+    toStatus: 'pending' | 'active' | 'rejected' | 'terminated';
+    reason?: string | null;
+    changedByName?: string | null;
+    createdAt: string;
+};
+
+/**
+ * MemberPayment
+ *
+ * One recorded membership-fee payment or adjustment
+ */
+export type MemberPayment = {
+    id: string;
+    /**
+     * MembershipPaymentKind
+     *
+     * A correction is recorded as an "adjustment" row, never by editing a payment
+     */
+    kind: 'payment' | 'adjustment';
+    amountCents: number;
+    /**
+     * MembershipPaymentMethod
+     *
+     * How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet by a purchase.
+     */
+    method: 'cash' | 'transfer' | 'other' | 'wallet';
+    paidAt: string;
+    note?: string | null;
+    recordedByName: string;
+    createdAt: string;
+};
+
+/**
+ * MembershipPaymentKind
+ *
+ * A correction is recorded as an "adjustment" row, never by editing a payment
+ */
+export const MembershipPaymentKind = { PAYMENT: 'payment', ADJUSTMENT: 'adjustment' } as const;
+
+/**
+ * MembershipPaymentKind
+ *
+ * A correction is recorded as an "adjustment" row, never by editing a payment
+ */
+export type MembershipPaymentKind = typeof MembershipPaymentKind[keyof typeof MembershipPaymentKind];
+
+/**
+ * MembershipPaymentMethod
+ *
+ * How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet by a purchase.
+ */
+export const MembershipPaymentMethod = {
+    CASH: 'cash',
+    TRANSFER: 'transfer',
+    OTHER: 'other',
+    WALLET: 'wallet'
+} as const;
+
+/**
+ * MembershipPaymentMethod
+ *
+ * How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet by a purchase.
+ */
+export type MembershipPaymentMethod = typeof MembershipPaymentMethod[keyof typeof MembershipPaymentMethod];
+
+/**
+ * MembershipYear
+ *
+ * The membership of one calendar year, with the payments recorded against it
+ */
+export type MembershipYear = {
+    year: number;
+    category?: 'household' | 'single' | null;
+    expectedAmountCents: number;
+    paidAmountCents: number;
+    /**
+     * MembershipFeeState
+     *
+     * Derived from the sum of recorded payments against the expected amount
+     */
+    state: 'unpaid' | 'partly_paid' | 'paid';
+    payments: Array<{
+        id: string;
+        /**
+         * MembershipPaymentKind
+         *
+         * A correction is recorded as an "adjustment" row, never by editing a payment
+         */
+        kind: 'payment' | 'adjustment';
+        amountCents: number;
+        /**
+         * MembershipPaymentMethod
+         *
+         * How a membership-fee payment was made. "wallet" is a fee taken from the member’s wallet by a purchase.
+         */
+        method: 'cash' | 'transfer' | 'other' | 'wallet';
+        paidAt: string;
+        note?: string | null;
+        recordedByName: string;
+        createdAt: string;
+    }>;
+};
+
+/**
+ * FeePaymentsList
+ *
+ * All recorded payments and adjustments against a member’s membership of a year
+ */
+export type FeePaymentsList = Array<MemberPayment>;
+
+/**
+ * MemberSelf
+ *
+ * The signed-in member’s own account
+ */
+export type MemberSelf = {
+    id: string;
+    membershipNumber: string;
+    name: string;
+    identifiers: MemberIdentifiers;
+    status: MemberStatus;
+    roles: Array<UserRole>;
+    profile: MemberProfile;
+    fee: FeeSummary;
+    joinedAt?: string | null;
+    version: number;
+};
 
 /**
  * DistributionMemberList
@@ -1236,25 +1562,6 @@ export type DistributionMemberSummary = {
 };
 
 /**
- * MemberStatus
- *
- * Lifecycle status of a cooperative member
- */
-export const MemberStatus = {
-    PENDING: 'pending',
-    ACTIVE: 'active',
-    REJECTED: 'rejected',
-    TERMINATED: 'terminated'
-} as const;
-
-/**
- * MemberStatus
- *
- * Lifecycle status of a cooperative member
- */
-export type MemberStatus = typeof MemberStatus[keyof typeof MemberStatus];
-
-/**
  * DistributionMemberScreen
  *
  * One member’s outstanding orders, balance and status — the whole table screen in one call. A member with nothing outstanding returns an empty order list, not a 404.
@@ -1267,6 +1574,7 @@ export type DistributionMemberScreen = {
     balanceEur: number;
     outstandingOrderCount: number;
     orders: Array<DistributionOrder>;
+    membership: MembershipDue;
 };
 
 /**
@@ -1341,6 +1649,18 @@ export type DistributionLine = {
 };
 
 /**
+ * MembershipDue
+ *
+ * Whether the current year’s membership is still to be paid with the next purchase, and the amount of each category, in euros
+ */
+export type MembershipDue = {
+    year: number;
+    isDue: boolean;
+    householdEur: number;
+    singleEur: number;
+};
+
+/**
  * Handover
  *
  * A record of goods physically given to a member at a point in time
@@ -1358,6 +1678,16 @@ export type Handover = {
     createdAt: string;
     lines: Array<HandoverLine>;
     balanceAfterEur: number;
+    membershipFee?: {
+        year: number;
+        /**
+         * MembershipCategory
+         *
+         * A membership is for a whole household or for a single person
+         */
+        category: 'household' | 'single';
+        amountEur: number;
+    } | null;
 };
 
 /**
@@ -1464,254 +1794,15 @@ export type WaitingOrder = {
 };
 
 /**
- * MembersList
- *
- * A paginated list of members
- */
-export type MembersList = {
-    data: Array<MemberListItem>;
-    meta: {
-        offset: number;
-        pageSize: number;
-        itemCount: number;
-        hasMore: boolean;
-    };
-};
-
-/**
- * MemberListItem
- *
- * A member as shown in the back-office list
- */
-export type MemberListItem = {
-    id: string;
-    membershipNumber: string;
-    name: string;
-    email?: string | null;
-    phoneNumber?: string | null;
-    /**
-     * MemberStatus
-     *
-     * Lifecycle status of a cooperative member
-     */
-    status: 'pending' | 'active' | 'rejected' | 'terminated';
-    roles: Array<'member' | 'distributor' | 'admin'>;
-    /**
-     * MembershipFeeState
-     *
-     * Derived from the sum of recorded payments against the expected amount
-     */
-    feeState: 'unpaid' | 'partly_paid' | 'paid';
-    createdAt: string;
-};
-
-/**
- * UserRole
- *
- * Access role. "admin" is a superset of "member". "distributor" opens the distribution table and nothing else; an admin reaches it without holding the role.
- */
-export const UserRole = {
-    MEMBER: 'member',
-    DISTRIBUTOR: 'distributor',
-    ADMIN: 'admin'
-} as const;
-
-/**
- * UserRole
- *
- * Access role. "admin" is a superset of "member". "distributor" opens the distribution table and nothing else; an admin reaches it without holding the role.
- */
-export type UserRole = typeof UserRole[keyof typeof UserRole];
-
-/**
- * MembershipFeeState
- *
- * Derived from the sum of recorded payments against the expected amount
- */
-export const MembershipFeeState = {
-    UNPAID: 'unpaid',
-    PARTLY_PAID: 'partly_paid',
-    PAID: 'paid'
-} as const;
-
-/**
- * MembershipFeeState
- *
- * Derived from the sum of recorded payments against the expected amount
- */
-export type MembershipFeeState = typeof MembershipFeeState[keyof typeof MembershipFeeState];
-
-/**
- * MemberDetail
- *
- * Full back-office view of a member
- */
-export type MemberDetail = {
-    id: string;
-    membershipNumber: string;
-    name: string;
-    identifiers: MemberIdentifiers;
-    status: MemberStatus;
-    roles: Array<UserRole>;
-    profile: MemberProfile;
-    fee: FeeSummary;
-    joinedAt?: string | null;
-    version: number;
-    statusHistory: Array<MemberStatusChange>;
-    payments: Array<MemberPayment>;
-};
-
-/**
- * MemberIdentifiers
- *
- * The email and/or phone the account signs in with
- */
-export type MemberIdentifiers = {
-    email?: string | null;
-    emailVerified: boolean;
-    phoneNumber?: string | null;
-    phoneNumberVerified: boolean;
-};
-
-/**
- * MemberProfile
- *
- * A member’s editable personal details
- */
-export type MemberProfile = {
-    addressLine1?: string | null;
-    addressLine2?: string | null;
-    postalCode?: string | null;
-    city?: string | null;
-    phone?: string | null;
-};
-
-/**
- * FeeSummary
- *
- * Membership-fee expectation, total paid, and derived state
- */
-export type FeeSummary = {
-    expectedAmountCents: number;
-    paidAmountCents: number;
-    /**
-     * MembershipFeeState
-     *
-     * Derived from the sum of recorded payments against the expected amount
-     */
-    state: 'unpaid' | 'partly_paid' | 'paid';
-};
-
-/**
- * MemberStatusChange
- *
- * One entry in a member’s status history
- */
-export type MemberStatusChange = {
-    fromStatus?: 'pending' | 'active' | 'rejected' | 'terminated' | null;
-    /**
-     * MemberStatus
-     *
-     * Lifecycle status of a cooperative member
-     */
-    toStatus: 'pending' | 'active' | 'rejected' | 'terminated';
-    reason?: string | null;
-    changedByName?: string | null;
-    createdAt: string;
-};
-
-/**
- * MemberPayment
- *
- * One recorded membership-fee payment or adjustment
- */
-export type MemberPayment = {
-    id: string;
-    /**
-     * MembershipPaymentKind
-     *
-     * A correction is recorded as an "adjustment" row, never by editing a payment
-     */
-    kind: 'payment' | 'adjustment';
-    amountCents: number;
-    /**
-     * MembershipPaymentMethod
-     *
-     * How a membership-fee payment was made ("online" is reserved for lot 5)
-     */
-    method: 'cash' | 'transfer' | 'other';
-    paidAt: string;
-    note?: string | null;
-    recordedByName: string;
-    createdAt: string;
-};
-
-/**
- * MembershipPaymentKind
- *
- * A correction is recorded as an "adjustment" row, never by editing a payment
- */
-export const MembershipPaymentKind = { PAYMENT: 'payment', ADJUSTMENT: 'adjustment' } as const;
-
-/**
- * MembershipPaymentKind
- *
- * A correction is recorded as an "adjustment" row, never by editing a payment
- */
-export type MembershipPaymentKind = typeof MembershipPaymentKind[keyof typeof MembershipPaymentKind];
-
-/**
- * MembershipPaymentMethod
- *
- * How a membership-fee payment was made ("online" is reserved for lot 5)
- */
-export const MembershipPaymentMethod = {
-    CASH: 'cash',
-    TRANSFER: 'transfer',
-    OTHER: 'other'
-} as const;
-
-/**
- * MembershipPaymentMethod
- *
- * How a membership-fee payment was made ("online" is reserved for lot 5)
- */
-export type MembershipPaymentMethod = typeof MembershipPaymentMethod[keyof typeof MembershipPaymentMethod];
-
-/**
- * FeePaymentsList
- *
- * All recorded payments and adjustments against a member’s fee
- */
-export type FeePaymentsList = Array<MemberPayment>;
-
-/**
- * MemberSelf
- *
- * The signed-in member’s own account
- */
-export type MemberSelf = {
-    id: string;
-    membershipNumber: string;
-    name: string;
-    identifiers: MemberIdentifiers;
-    status: MemberStatus;
-    roles: Array<UserRole>;
-    profile: MemberProfile;
-    fee: FeeSummary;
-    joinedAt?: string | null;
-    version: number;
-};
-
-/**
  * Cart
  *
- * The sum of its valid lines
+ * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
  */
 export type Cart = {
     id: string;
     lines: Array<CartLine>;
     totalEur: number;
+    membership: MembershipDue;
     version: number;
 };
 
@@ -1763,10 +1854,20 @@ export type CartLine = {
 /**
  * CheckoutResult
  *
- * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added.
+ * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added. membership is the yearly membership taken from the wallet with this checkout, null when the year was already covered.
  */
 export type CheckoutResult = {
     orders: Array<OrderDetail>;
+    membership?: {
+        year: number;
+        /**
+         * MembershipCategory
+         *
+         * A membership is for a whole household or for a single person
+         */
+        category: 'household' | 'single';
+        amountEur: number;
+    } | null;
     droppedLines: Array<{
         productName: string;
         reasonCode: CartLineInvalidReasonCode;
@@ -2321,6 +2422,52 @@ export const ManualPaymentMethod = {
 export type ManualPaymentMethod = typeof ManualPaymentMethod[keyof typeof ManualPaymentMethod];
 
 /**
+ * MembershipYearNumber
+ *
+ * A calendar year, from 2020. A year more than one past the current Paris year is refused with 400.
+ */
+export type MembershipYearNumber = number;
+
+/**
+ * MembershipYearQuery
+ *
+ * The membership year to read; the current Paris year when absent
+ */
+export type MembershipYearQuery = number;
+
+/**
+ * ManualMembershipPaymentMethod
+ *
+ * How a membership fee reached the cooperative by hand
+ */
+export const ManualMembershipPaymentMethod = {
+    CASH: 'cash',
+    TRANSFER: 'transfer',
+    OTHER: 'other'
+} as const;
+
+/**
+ * ManualMembershipPaymentMethod
+ *
+ * How a membership fee reached the cooperative by hand
+ */
+export type ManualMembershipPaymentMethod = typeof ManualMembershipPaymentMethod[keyof typeof ManualMembershipPaymentMethod];
+
+/**
+ * MembershipCategory
+ *
+ * A membership is for a whole household or for a single person
+ */
+export const MembershipCategory = { HOUSEHOLD: 'household', SINGLE: 'single' } as const;
+
+/**
+ * MembershipCategory
+ *
+ * A membership is for a whole household or for a single person
+ */
+export type MembershipCategory = typeof MembershipCategory[keyof typeof MembershipCategory];
+
+/**
  * IncludePast
  *
  * When true, slots that have already ended are listed too. Default false.
@@ -2598,11 +2745,17 @@ export type AdminMembersControllerSetFeeData = {
     /**
      * SetMembershipFee
      *
-     * Set the expected membership fee for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409.
+     * Set the expected membership fee of a year (the current year unless `year` is sent) for a member (the "variable fee"). Send the member version you loaded — a stale value returns 409. Answers 404 when the member has no membership for that year.
      */
     body: {
         expectedAmountCents: number;
         version: number;
+        /**
+         * MembershipYearNumber
+         *
+         * A calendar year, from 2020. A year more than one past the current Paris year is refused with 400.
+         */
+        year?: number;
     };
     path: {
         /**
@@ -2618,7 +2771,7 @@ export type AdminMembersControllerSetFeeData = {
 
 export type AdminMembersControllerSetFeeResponses = {
     /**
-     * Membership-fee expectation, total paid, and derived state
+     * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
      */
     200: FeeSummary;
 };
@@ -2635,13 +2788,20 @@ export type AdminMembersControllerListFeePaymentsData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * MembershipYearQuery
+         *
+         * The membership year to read; the current Paris year when absent
+         */
+        year?: number;
+    };
     url: '/api/admin/members/{id}/fee/payments';
 };
 
 export type AdminMembersControllerListFeePaymentsResponses = {
     /**
-     * All recorded payments and adjustments against a member’s fee
+     * All recorded payments and adjustments against a member’s membership of a year
      */
     200: FeePaymentsList;
 };
@@ -2652,7 +2812,7 @@ export type AdminMembersControllerRecordFeePaymentData = {
     /**
      * RecordFeePayment
      *
-     * Record a membership-fee payment (positive) or an adjustment (any non-zero)
+     * Record a membership-fee payment (positive) or an adjustment (any non-zero) for a year (the current year unless `year` is sent). A payment for a year with no membership creates it and needs a `category`, at the current amount of that category; an adjustment needs an existing membership (404 otherwise).
      */
     body: {
         /**
@@ -2663,13 +2823,25 @@ export type AdminMembersControllerRecordFeePaymentData = {
         kind: 'payment' | 'adjustment';
         amountCents: number;
         /**
-         * MembershipPaymentMethod
+         * ManualMembershipPaymentMethod
          *
-         * How a membership-fee payment was made ("online" is reserved for lot 5)
+         * How a membership fee reached the cooperative by hand
          */
         method: 'cash' | 'transfer' | 'other';
         paidAt: string;
         note?: string | null;
+        /**
+         * MembershipYearNumber
+         *
+         * A calendar year, from 2020. A year more than one past the current Paris year is refused with 400.
+         */
+        year?: number;
+        /**
+         * MembershipCategory
+         *
+         * A membership is for a whole household or for a single person
+         */
+        category?: 'household' | 'single';
     };
     path: {
         /**
@@ -2685,7 +2857,7 @@ export type AdminMembersControllerRecordFeePaymentData = {
 
 export type AdminMembersControllerRecordFeePaymentResponses = {
     /**
-     * Membership-fee expectation, total paid, and derived state
+     * The membership of one calendar year (the current one unless a route says otherwise): its category, the expected amount, the total paid, and the derived state
      */
     200: FeeSummary;
 };
@@ -2890,6 +3062,240 @@ export type MembershipIntakeControllerSetResponses = {
 };
 
 export type MembershipIntakeControllerSetResponse = MembershipIntakeControllerSetResponses[keyof MembershipIntakeControllerSetResponses];
+
+export type MembershipFeeSettingsControllerGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/membership-fee-settings';
+};
+
+export type MembershipFeeSettingsControllerGetResponses = {
+    /**
+     * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+     */
+    200: MembershipFeeAmounts;
+};
+
+export type MembershipFeeSettingsControllerGetResponse = MembershipFeeSettingsControllerGetResponses[keyof MembershipFeeSettingsControllerGetResponses];
+
+export type MembershipFeeSettingsControllerSetData = {
+    /**
+     * MembershipFeeAmounts
+     *
+     * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+     */
+    body: {
+        householdAmountCents: number;
+        singleAmountCents: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/membership-fee-settings';
+};
+
+export type MembershipFeeSettingsControllerSetResponses = {
+    /**
+     * The two yearly membership amounts of the cooperative, in cents. A change applies to memberships recorded after it.
+     */
+    200: MembershipFeeAmounts;
+};
+
+export type MembershipFeeSettingsControllerSetResponse = MembershipFeeSettingsControllerSetResponses[keyof MembershipFeeSettingsControllerSetResponses];
+
+export type StaffWalletControllerGetWalletData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        memberId: string;
+    };
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/wallet/members/{memberId}';
+};
+
+export type StaffWalletControllerGetWalletResponses = {
+    /**
+     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+     */
+    200: Wallet;
+};
+
+export type StaffWalletControllerGetWalletResponse = StaffWalletControllerGetWalletResponses[keyof StaffWalletControllerGetWalletResponses];
+
+export type StaffWalletControllerRecordPaymentData = {
+    /**
+     * RecordPaymentInput
+     *
+     * Money the member has actually handed over. Entered by a human after the fact — the system does not reconcile against a bank feed.
+     */
+    body: {
+        amountEur: number;
+        /**
+         * ManualPaymentMethod
+         *
+         * How money reached the cooperative by hand.
+         */
+        paymentMethod: 'cash' | 'cheque' | 'transfer';
+        note?: string;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        memberId: string;
+    };
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/wallet/members/{memberId}/payments';
+};
+
+export type StaffWalletControllerRecordPaymentResponses = {
+    /**
+     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+     */
+    200: Wallet;
+};
+
+export type StaffWalletControllerRecordPaymentResponse = StaffWalletControllerRecordPaymentResponses[keyof StaffWalletControllerRecordPaymentResponses];
+
+export type StaffWalletControllerCorrectPaymentData = {
+    /**
+     * CorrectPaymentInput
+     *
+     * Why a recorded payment is being corrected. The reason is kept on the correction row and the member can read it in their history.
+     */
+    body: {
+        reason: string;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        entryId: string;
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        memberId: string;
+    };
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/wallet/members/{memberId}/entries/{entryId}/correction';
+};
+
+export type StaffWalletControllerCorrectPaymentResponses = {
+    /**
+     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+     */
+    200: Wallet;
+};
+
+export type StaffWalletControllerCorrectPaymentResponse = StaffWalletControllerCorrectPaymentResponses[keyof StaffWalletControllerCorrectPaymentResponses];
+
+export type StaffWalletControllerRecordRefundData = {
+    /**
+     * RefundInput
+     *
+     * Money the cooperative gave back to a member by hand. Only recorded: nothing is sent to the payment provider. The reason is kept on the entry and the member can read it.
+     */
+    body: {
+        amountEur: number;
+        /**
+         * ManualPaymentMethod
+         *
+         * How money reached the cooperative by hand.
+         */
+        paymentMethod: 'cash' | 'cheque' | 'transfer';
+        reason: string;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        memberId: string;
+    };
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/wallet/members/{memberId}/refunds';
+};
+
+export type StaffWalletControllerRecordRefundResponses = {
+    /**
+     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+     */
+    200: Wallet;
+};
+
+export type StaffWalletControllerRecordRefundResponse = StaffWalletControllerRecordRefundResponses[keyof StaffWalletControllerRecordRefundResponses];
+
+export type MemberWalletControllerGetOwnWalletData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/me/wallet';
+};
+
+export type MemberWalletControllerGetOwnWalletResponses = {
+    /**
+     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
+     */
+    200: Wallet;
+};
+
+export type MemberWalletControllerGetOwnWalletResponse = MemberWalletControllerGetOwnWalletResponses[keyof MemberWalletControllerGetOwnWalletResponses];
 
 export type AdminSuppliersControllerListData = {
     body?: never;
@@ -3823,7 +4229,7 @@ export type CartControllerGetCartData = {
 
 export type CartControllerGetCartResponses = {
     /**
-     * The sum of its valid lines
+     * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
      */
     200: Cart;
 };
@@ -3853,7 +4259,7 @@ export type CartControllerAddLineData = {
 
 export type CartControllerAddLineResponses = {
     /**
-     * The sum of its valid lines
+     * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
      */
     200: Cart;
 };
@@ -3876,7 +4282,7 @@ export type CartControllerRemoveLineData = {
 
 export type CartControllerRemoveLineResponses = {
     /**
-     * The sum of its valid lines
+     * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
      */
     200: Cart;
 };
@@ -3906,7 +4312,7 @@ export type CartControllerUpdateLineData = {
 
 export type CartControllerUpdateLineResponses = {
     /**
-     * The sum of its valid lines
+     * The sum of its valid lines. membership says whether the yearly membership is due with the next checkout; it is not part of totalEur and not a line.
      */
     200: Cart;
 };
@@ -3914,7 +4320,7 @@ export type CartControllerUpdateLineResponses = {
 export type CartControllerUpdateLineResponse = CartControllerUpdateLineResponses[keyof CartControllerUpdateLineResponses];
 
 export type CartControllerCheckoutData = {
-    body?: never;
+    body?: CheckoutInput;
     path?: never;
     query?: never;
     url: '/api/cart/checkout';
@@ -3922,206 +4328,12 @@ export type CartControllerCheckoutData = {
 
 export type CartControllerCheckoutResponses = {
     /**
-     * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added.
+     * One order per ordering type present in the cart. droppedLines lists products removed from checkout because they became unorderable (archived, or no longer offering the cart line's ordering mode) since they were added. membership is the yearly membership taken from the wallet with this checkout, null when the year was already covered.
      */
     200: CheckoutResult;
 };
 
 export type CartControllerCheckoutResponse = CartControllerCheckoutResponses[keyof CartControllerCheckoutResponses];
-
-export type StaffWalletControllerGetWalletData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        memberId: string;
-    };
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/wallet/members/{memberId}';
-};
-
-export type StaffWalletControllerGetWalletResponses = {
-    /**
-     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
-     */
-    200: Wallet;
-};
-
-export type StaffWalletControllerGetWalletResponse = StaffWalletControllerGetWalletResponses[keyof StaffWalletControllerGetWalletResponses];
-
-export type StaffWalletControllerRecordPaymentData = {
-    /**
-     * RecordPaymentInput
-     *
-     * Money the member has actually handed over. Entered by a human after the fact — the system does not reconcile against a bank feed.
-     */
-    body: {
-        amountEur: number;
-        /**
-         * ManualPaymentMethod
-         *
-         * How money reached the cooperative by hand.
-         */
-        paymentMethod: 'cash' | 'cheque' | 'transfer';
-        note?: string;
-    };
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        memberId: string;
-    };
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/wallet/members/{memberId}/payments';
-};
-
-export type StaffWalletControllerRecordPaymentResponses = {
-    /**
-     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
-     */
-    200: Wallet;
-};
-
-export type StaffWalletControllerRecordPaymentResponse = StaffWalletControllerRecordPaymentResponses[keyof StaffWalletControllerRecordPaymentResponses];
-
-export type StaffWalletControllerCorrectPaymentData = {
-    /**
-     * CorrectPaymentInput
-     *
-     * Why a recorded payment is being corrected. The reason is kept on the correction row and the member can read it in their history.
-     */
-    body: {
-        reason: string;
-    };
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        entryId: string;
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        memberId: string;
-    };
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/wallet/members/{memberId}/entries/{entryId}/correction';
-};
-
-export type StaffWalletControllerCorrectPaymentResponses = {
-    /**
-     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
-     */
-    200: Wallet;
-};
-
-export type StaffWalletControllerCorrectPaymentResponse = StaffWalletControllerCorrectPaymentResponses[keyof StaffWalletControllerCorrectPaymentResponses];
-
-export type StaffWalletControllerRecordRefundData = {
-    /**
-     * RefundInput
-     *
-     * Money the cooperative gave back to a member by hand. Only recorded: nothing is sent to the payment provider. The reason is kept on the entry and the member can read it.
-     */
-    body: {
-        amountEur: number;
-        /**
-         * ManualPaymentMethod
-         *
-         * How money reached the cooperative by hand.
-         */
-        paymentMethod: 'cash' | 'cheque' | 'transfer';
-        reason: string;
-    };
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        memberId: string;
-    };
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/wallet/members/{memberId}/refunds';
-};
-
-export type StaffWalletControllerRecordRefundResponses = {
-    /**
-     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
-     */
-    200: Wallet;
-};
-
-export type StaffWalletControllerRecordRefundResponse = StaffWalletControllerRecordRefundResponses[keyof StaffWalletControllerRecordRefundResponses];
-
-export type MemberWalletControllerGetOwnWalletData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/me/wallet';
-};
-
-export type MemberWalletControllerGetOwnWalletResponses = {
-    /**
-     * A member’s balance and the movements behind it. A member with no movements reads 0. The balance is negative when a payment correction took back money already spent.
-     */
-    200: Wallet;
-};
-
-export type MemberWalletControllerGetOwnWalletResponse = MemberWalletControllerGetOwnWalletResponses[keyof MemberWalletControllerGetOwnWalletResponses];
 
 export type AdminSupplierPurchasingControllerAggregateData = {
     body?: never;
@@ -4542,7 +4754,7 @@ export type DistributionControllerCreateExpressOrderData = {
     /**
      * CreateExpressOrderInput
      *
-     * Built at the table and sent once. Nothing is persisted before this call (FR-016).
+     * Built at the table and sent once. Nothing is persisted before this call (FR-016). membershipCategory is needed when the member screen says the yearly membership is due; sent when the year is already covered, it is ignored.
      */
     body: {
         lines: Array<{
@@ -4550,6 +4762,12 @@ export type DistributionControllerCreateExpressOrderData = {
             quantity: number;
         }>;
         note?: string;
+        /**
+         * MembershipCategory
+         *
+         * A membership is for a whole household or for a single person
+         */
+        membershipCategory?: 'household' | 'single';
     };
     path: {
         /**

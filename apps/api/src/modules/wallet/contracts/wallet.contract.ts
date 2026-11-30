@@ -8,12 +8,14 @@ export const WALLET_ENTRY_REASONS = [
   'online_topup',
   'payment_correction',
   'refund',
+  'membership_fee',
 ] as const
 export const walletEntryReasonSchema = z.enum(WALLET_ENTRY_REASONS).meta({
   title: 'WalletEntryReason',
   description:
-    'Why the money moved. handover_charge, payment_correction and refund are negative; the ' +
-    'others are positive. online_topup is money paid through the online payment provider. ' +
+    'Why the money moved. handover_charge, payment_correction, refund and membership_fee are ' +
+    'negative; the others are positive. membership_fee is the yearly membership taken from ' +
+    'the wallet by a purchase. online_topup is money paid through the online payment provider. ' +
     'payment_correction reverses a payment staff recorded by mistake. refund is money given ' +
     'back to the member by hand and only recorded here.',
   examples: ['handover_charge'],

@@ -30,7 +30,7 @@ recorded and cancelled.
 | Sales                  | The line totals of every handover in the period. A reversed handover counts as a negative line.     |
 | Cost of goods sold     | The cost written on the stock movements of those handovers. Deliveries from suppliers do not count. |
 | Gross margin           | Sales minus cost of goods sold.                                                                     |
-| Membership fees        | Fee payments and fee adjustments paid in the period.                                                |
+| Membership fees        | Fee payments and fee adjustments paid in the period, fees taken from the wallet included.           |
 | Expenses, per category | Association expenses dated in the period, cancellations included.                                   |
 | Result                 | Sales plus fees, minus cost of goods sold, minus expenses.                                          |
 
@@ -61,7 +61,8 @@ Each record falls in the period by its own date:
 - a sale and its cost of goods: the time of the handover. Its lines and stock movements are
   written a few milliseconds later, and using their own times could split one sale across two
   periods near midnight.
-- a membership fee payment: the day it was paid.
+- a membership fee payment: the day it was paid. A fee taken from the wallet at a purchase is a
+  fee payment with the method `wallet`, dated at the purchase.
 - an expense: its day.
 - a wallet movement: the time it was written.
 - a purchase: the time the delivery was received.

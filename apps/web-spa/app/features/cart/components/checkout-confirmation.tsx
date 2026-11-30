@@ -25,6 +25,16 @@ export function CheckoutConfirmation({ result }: { result: CheckoutResult }) {
         </div>
       )}
 
+      {result.membership && (
+        <p className="rounded-lg bg-muted p-4 text-base" data-testid="checkout-membership">
+          {t('cart.checkout.membership', {
+            year: result.membership.year,
+            category: t(`membership.category.${result.membership.category}`),
+            amount: result.membership.amountEur.toFixed(2),
+          })}
+        </p>
+      )}
+
       {result.orders.map((order) => (
         <Card key={order.id} data-testid={`checkout-order-${order.id}`}>
           <CardHeader>

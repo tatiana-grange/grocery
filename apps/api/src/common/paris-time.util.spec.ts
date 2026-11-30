@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parisInstantAt } from './paris-time.util'
+import { parisInstantAt, parisYear } from './paris-time.util'
 
 describe('parisInstantAt', () => {
   it('reads a winter hour as one hour before UTC', () => {
@@ -21,5 +21,13 @@ describe('parisInstantAt', () => {
   it('the hours around the changes are unaffected', () => {
     expect(parisInstantAt('2026-03-29', 4).toISOString()).toBe('2026-03-29T02:00:00.000Z')
     expect(parisInstantAt('2026-10-25', 3).toISOString()).toBe('2026-10-25T02:00:00.000Z')
+  })
+})
+
+describe('parisYear', () => {
+  it('reads the Paris calendar year, not the UTC one, around New Year', () => {
+    expect(parisYear(new Date('2026-12-31T22:59:59Z'))).toBe(2026)
+    expect(parisYear(new Date('2026-12-31T23:00:00Z'))).toBe(2027)
+    expect(parisYear(new Date('2027-01-01T00:30:00Z'))).toBe(2027)
   })
 })

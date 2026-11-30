@@ -90,3 +90,8 @@ const FRENCH_PARIS_DAY = new Intl.DateTimeFormat('fr-FR', {
 export function formatParisDayInFrench(instant: Date): string {
   return FRENCH_PARIS_DAY.format(instant)
 }
+
+/** The Paris calendar year of an instant: 2026-12-31T23:30:00Z is 2027. */
+export function parisYear(instant: Date): number {
+  return Number(readParisParts(instant).year)
+}

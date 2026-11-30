@@ -10,11 +10,13 @@ import {
   createSessionFromUser,
   type TestRequest,
 } from '../../../test/helpers/test-auth.helper'
+import { parisYear } from '../../../common/paris-time.util'
 import { createProductData } from '../../catalog/catalog.factory'
 import { Product } from '../../catalog/entities/product.entity'
 import { CatalogModule } from '../../catalog/catalog.module'
 import { StockMovement } from '../../inventory/entities/stock-movement.entity'
 import { Member } from '../../members/entities/member.entity'
+import { MembershipFee } from '../../members/entities/membership-fee.entity'
 import { createMemberData } from '../../members/members.factory'
 import { WalletEntry } from '../../wallet/entities/wallet-entry.entity'
 import { Cart } from '../entities/cart.entity'
@@ -500,6 +502,169 @@ describe('ordersController (e2e)', () => {
 
       expect(added.status).toBe(201)
       expect(checkout.status).toBe(201)
+    })
+  })
+
+  describe('the yearly membership at checkout', () => {
+    const year = parisYear(new Date())
+
+    /** A member with no membership for the year and `balanceCents` on the wallet. */
+    async function makeNewcomer(balanceCents: number) {
+      const { user, member: newcomer } = await createMemberData(em, {
+        roles: ['member'],
+        status: 'active',
+        withCurrentMembership: false,
+      })
+      if (balanceCents !== 0) {
+        const entry = new WalletEntry()
+        entry.member = newcomer
+        entry.amountCents = balanceCents
+        entry.reason = 'payment_received'
+        entry.paymentMethod = 'cash'
+        await em.persist(entry).flush()
+      }
+      return { newcomer, session: createSessionFromUser(user) }
+    }
+
+    async function addToCart(session: ReturnType<typeof createSessionFromUser>) {
+      const product = await makeProduct({ priceEur: 2 })
+      const res = await request
+        .withSession(session)
+        .post('/cart/lines')
+        .send({ productId: product.id, orderingMode: 'in_store', quantity: 1 })
+      expect(res.status).toBe(201)
+      return product
+    }
+
+    async function nothingWritten(memberId: string) {
+      em.clear()
+      expect(await em.count(Order, { member: memberId })).toBe(0)
+      expect(await em.count(MembershipFee, { member: memberId })).toBe(0)
+      expect(await em.count(WalletEntry, { member: memberId, reason: 'membership_fee' })).toBe(0)
+      const cart = await em.findOneOrFail(Cart, { member: memberId }, { populate: ['lines'] })
+      expect(cart.lines).toHaveLength(1)
+    }
+
+    it('checkout refuses membership_category_required when the year is not covered, and writes nothing', async () => {
+      const { newcomer, session } = await makeNewcomer(3000)
+      await addToCart(session)
+
+      const res = await request.withSession(session).post('/cart/checkout')
+
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('membership_category_required')
+      await nothingWritten(newcomer.id)
+    })
+
+    it('answers 400 for a category that is neither household nor single, and writes nothing', async () => {
+      const { newcomer, session } = await makeNewcomer(3000)
+      await addToCart(session)
+
+      const res = await request
+        .withSession(session)
+        .post('/cart/checkout')
+        .send({ membershipCategory: 'family' })
+
+      expect(res.status).toBe(400)
+      await nothingWritten(newcomer.id)
+    })
+
+    it('the cart says the membership is due, with both amounts, and not due for a covered member', async () => {
+      const { session } = await makeNewcomer(0)
+
+      const due = await request.withSession(session).get('/cart')
+      const covered = await request.withSession(member).get('/cart')
+
+      expect(due.body.membership).toEqual({ year, isDue: true, householdEur: 10, singleEur: 5 })
+      expect(covered.body.membership).toMatchObject({ year, isDue: false })
+    })
+
+    it('refuses insufficient_balance with the shortfall when the balance does not cover the fee, and writes nothing', async () => {
+      const { newcomer, session } = await makeNewcomer(300)
+      await addToCart(session)
+
+      const res = await request
+        .withSession(session)
+        .post('/cart/checkout')
+        .send({ membershipCategory: 'single' })
+
+      expect(res.status).toBe(409)
+      expect(res.body).toMatchObject({
+        code: 'insufficient_balance',
+        shortfallEur: 2,
+        balanceEur: 3,
+        totalEur: 5,
+      })
+      await nothingWritten(newcomer.id)
+    })
+
+    it('debits the fee at once, records the year and links the payment to the wallet movement', async () => {
+      const { newcomer, session } = await makeNewcomer(3000)
+      await addToCart(session)
+
+      const res = await request
+        .withSession(session)
+        .post('/cart/checkout')
+        .send({ membershipCategory: 'household' })
+
+      expect(res.status).toBe(201)
+      expect(res.body.membership).toEqual({ year, category: 'household', amountEur: 10 })
+      expect(res.body.orders).toHaveLength(1)
+      em.clear()
+      const entries = await em.find(WalletEntry, { member: newcomer.id, reason: 'membership_fee' })
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({ amountCents: -1000 })
+      const fee = await em.findOneOrFail(
+        MembershipFee,
+        { member: newcomer.id },
+        { populate: ['payments'] },
+      )
+      expect(fee).toMatchObject({ year, category: 'household', expectedAmountCents: 1000 })
+      const [payment] = fee.payments.getItems()
+      expect(payment).toMatchObject({ method: 'wallet', amountCents: 1000, kind: 'payment' })
+      expect(payment?.walletEntry?.id).toBe(entries[0]?.id)
+      const cart = await em.findOneOrFail(Cart, { member: newcomer.id }, { populate: ['lines'] })
+      expect(cart.lines).toHaveLength(0)
+    })
+
+    it('carries nothing on the second checkout of the year', async () => {
+      const { newcomer, session } = await makeNewcomer(3000)
+      await addToCart(session)
+      await request
+        .withSession(session)
+        .post('/cart/checkout')
+        .send({ membershipCategory: 'single' })
+      await addToCart(session)
+
+      const second = await request.withSession(session).post('/cart/checkout')
+
+      expect(second.status).toBe(201)
+      expect(second.body.membership ?? null).toBeNull()
+      em.clear()
+      expect(await em.count(WalletEntry, { member: newcomer.id, reason: 'membership_fee' })).toBe(1)
+      expect(await em.count(MembershipFee, { member: newcomer.id })).toBe(1)
+    })
+
+    it('carries nothing when an admin recorded the year, and ignores a category sent', async () => {
+      const { newcomer, session } = await makeNewcomer(0)
+      const recorded = new MembershipFee()
+      recorded.member = newcomer
+      recorded.year = year
+      recorded.category = 'single'
+      recorded.expectedAmountCents = 500
+      await em.persist(recorded).flush()
+      await addToCart(session)
+
+      const res = await request
+        .withSession(session)
+        .post('/cart/checkout')
+        .send({ membershipCategory: 'household' })
+
+      expect(res.status).toBe(201)
+      expect(res.body.membership ?? null).toBeNull()
+      em.clear()
+      expect(await em.count(WalletEntry, { member: newcomer.id })).toBe(0)
+      expect(await em.count(MembershipFee, { member: newcomer.id })).toBe(1)
     })
   })
 })

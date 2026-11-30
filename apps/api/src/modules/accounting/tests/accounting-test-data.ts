@@ -221,8 +221,10 @@ export async function insertFeePayment(
     amountCents: number
     paidAt: Date
     kind?: 'payment' | 'adjustment'
-    method?: 'cash' | 'transfer' | 'other'
+    method?: 'cash' | 'transfer' | 'other' | 'wallet'
     note?: string
+    /** The wallet movement that paid it, for a `wallet` payment. */
+    walletEntry?: WalletEntry
   },
 ): Promise<MembershipPayment> {
   const payment = new MembershipPayment()
@@ -233,6 +235,7 @@ export async function insertFeePayment(
   payment.paidAt = p.paidAt
   payment.note = p.note
   payment.recordedByUser = p.recordedBy
+  payment.walletEntry = p.walletEntry
   await em.persist(payment).flush()
   return payment
 }

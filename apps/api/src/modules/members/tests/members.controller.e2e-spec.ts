@@ -16,6 +16,11 @@ import { EmailService } from '../../email/email.service'
 import { SmsService } from '../../auth/sms.service'
 import { initializeTestApp } from '../../../test/helpers/test-app.helper'
 import { createRequest, createSessionFromUser } from '../../../test/helpers/test-auth.helper'
+import { parisYear } from '../../../common/paris-time.util'
+import { User } from '../../auth/auth.entity'
+import { Member } from '../entities/member.entity'
+import { MembershipFee } from '../entities/membership-fee.entity'
+import { MembershipPayment } from '../entities/membership-payment.entity'
 import { createMemberData } from '../members.factory'
 import { MembersModule } from '../members.module'
 
@@ -398,6 +403,270 @@ describe('membersController (e2e)', () => {
       const ids = res.body.data.map((m: { id: string }) => m.id)
       expect(ids).toContain(paid.id)
       expect(ids).not.toContain(unpaid.id)
+    })
+  })
+
+  describe('the yearly membership', () => {
+    const year = parisYear(new Date())
+    const payment = { kind: 'payment', amountCents: 500, method: 'cash', paidAt: '2026-09-02' }
+
+    async function addYear(
+      em: EntityManager,
+      memberId: string,
+      memberYear: number,
+      options: { category?: 'household' | 'single'; expectedAmountCents?: number } = {},
+    ) {
+      const fee = new MembershipFee()
+      fee.member = em.getReference(Member, memberId)
+      fee.year = memberYear
+      fee.category = options.category
+      fee.expectedAmountCents = options.expectedAmountCents ?? 1000
+      await em.persist(fee).flush()
+      return fee
+    }
+
+    async function makeNewcomer(em: EntityManager) {
+      return createMemberData(em, { status: 'active', withCurrentMembership: false })
+    }
+
+    it('GET members/me says the current year is not recorded for a member with no membership', async (context) => {
+      const { em, request } = context
+      const { user } = await makeNewcomer(em)
+      const { user: covered } = await createMemberData(em, { status: 'active' })
+
+      const mine = await request.withSession(createSessionFromUser(user)).get('/members/me')
+      const other = await request.withSession(createSessionFromUser(covered)).get('/members/me')
+
+      expect(mine.body.fee).toEqual({
+        year,
+        category: null,
+        isRecorded: false,
+        expectedAmountCents: 0,
+        paidAmountCents: 0,
+        state: 'unpaid',
+      })
+      expect(other.body.fee).toMatchObject({ year, isRecorded: true })
+    })
+
+    it('lists the memberships year by year on the detail, newest first', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await createMemberData(em, { status: 'active', expectedFeeCents: 1000 })
+      const earlier = await addYear(em, member.id, year - 1, { category: 'household' })
+      const earlierPayment = new MembershipPayment()
+      earlierPayment.fee = earlier
+      earlierPayment.amountCents = 1000
+      earlierPayment.method = 'transfer'
+      earlierPayment.paidAt = new Date('2025-02-01T10:00:00Z')
+      earlierPayment.recordedByUser = em.getReference(
+        User,
+        (await em.findOneOrFail(Member, { id: member.id }, { populate: ['user'] })).user.id,
+      )
+      await em.persist(earlierPayment).flush()
+
+      const res = await request.withSession(adminSession).get(`/admin/members/${member.id}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.memberships.map((row: { year: number }) => row.year)).toEqual([
+        year,
+        year - 1,
+      ])
+      expect(res.body.memberships[1]).toMatchObject({
+        year: year - 1,
+        category: 'household',
+        expectedAmountCents: 1000,
+        paidAmountCents: 1000,
+        state: 'paid',
+      })
+      expect(res.body.memberships[1].payments).toHaveLength(1)
+    })
+
+    it('refuses a hand payment for a year with no membership and no category (400)', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await makeNewcomer(em)
+
+      const res = await request
+        .withSession(adminSession)
+        .post(`/admin/members/${member.id}/fee/payments`)
+        .send(payment)
+
+      expect(res.status).toBe(400)
+      expect(await em.fork().count(MembershipFee, { member: member.id })).toBe(0)
+    })
+
+    it('creates the year at the current amount of the category when a hand payment names one', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await makeNewcomer(em)
+
+      const res = await request
+        .withSession(adminSession)
+        .post(`/admin/members/${member.id}/fee/payments`)
+        .send({ ...payment, amountCents: 1000, category: 'household' })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({
+        year,
+        category: 'household',
+        isRecorded: true,
+        expectedAmountCents: 1000,
+        paidAmountCents: 1000,
+        state: 'paid',
+      })
+      const fees = await em.fork().find(MembershipFee, { member: member.id })
+      expect(fees).toHaveLength(1)
+    })
+
+    it('records an earlier year by hand with the year in the body', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await createMemberData(em, { status: 'active' })
+
+      const res = await request
+        .withSession(adminSession)
+        .post(`/admin/members/${member.id}/fee/payments`)
+        .send({ ...payment, year: year - 1, category: 'single' })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({
+        year: year - 1,
+        category: 'single',
+        expectedAmountCents: 500,
+      })
+      const detail = await request.withSession(adminSession).get(`/admin/members/${member.id}`)
+      expect(detail.body.memberships).toHaveLength(2)
+      const listed = await request
+        .withSession(adminSession)
+        .get(`/admin/members/${member.id}/fee/payments?year=${year - 1}`)
+      expect(listed.body).toHaveLength(1)
+    })
+
+    it('answers 404 to an adjustment on a year with no membership', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await makeNewcomer(em)
+
+      const res = await request
+        .withSession(adminSession)
+        .post(`/admin/members/${member.id}/fee/payments`)
+        .send({ ...payment, kind: 'adjustment', amountCents: -100, category: 'single' })
+
+      expect(res.status).toBe(404)
+    })
+
+    it('refuses wallet as a hand method, and a year outside the allowed range', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await createMemberData(em, { status: 'active' })
+      const url = `/admin/members/${member.id}/fee/payments`
+
+      const wallet = await request
+        .withSession(adminSession)
+        .post(url)
+        .send({ ...payment, method: 'wallet' })
+      const tooOld = await request
+        .withSession(adminSession)
+        .post(url)
+        .send({ ...payment, year: 2019 })
+      const tooFar = await request
+        .withSession(adminSession)
+        .post(url)
+        .send({ ...payment, year: year + 2 })
+
+      expect([wallet.status, tooOld.status, tooFar.status]).toEqual([400, 400, 400])
+    })
+
+    it('sets the expected fee of a given year, and answers 404 for a year with no membership', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await createMemberData(em, { status: 'active' })
+      await addYear(em, member.id, year - 1)
+      const detail = await request.withSession(adminSession).get(`/admin/members/${member.id}`)
+
+      const ok = await request
+        .withSession(adminSession)
+        .put(`/admin/members/${member.id}/fee`)
+        .send({ expectedAmountCents: 700, version: detail.body.version, year: year - 1 })
+      const missing = await request
+        .withSession(adminSession)
+        .put(`/admin/members/${member.id}/fee`)
+        .send({ expectedAmountCents: 700, version: detail.body.version + 1, year: year - 5 })
+
+      expect(ok.status).toBe(200)
+      expect(ok.body).toMatchObject({ year: year - 1, expectedAmountCents: 700 })
+      expect(missing.status).toBe(404)
+    })
+
+    it('reads the current year in the list filter, whatever earlier years say', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await makeNewcomer(em)
+      const earlier = await addYear(em, member.id, year - 1, { expectedAmountCents: 1000 })
+      const earlierPayment = new MembershipPayment()
+      earlierPayment.fee = earlier
+      earlierPayment.amountCents = 1000
+      earlierPayment.method = 'cash'
+      earlierPayment.paidAt = new Date('2025-02-01T10:00:00Z')
+      earlierPayment.recordedByUser = (
+        await em.findOneOrFail(Member, { id: member.id }, { populate: ['user'] })
+      ).user
+      await em.persist(earlierPayment).flush()
+
+      const paid = await request
+        .withSession(adminSession)
+        .get('/admin/members?filter=feeState:eq:paid')
+      const unpaid = await request
+        .withSession(adminSession)
+        .get('/admin/members?filter=feeState:eq:unpaid')
+
+      expect(paid.body.data.map((m: { id: string }) => m.id)).not.toContain(member.id)
+      expect(unpaid.body.data.map((m: { id: string }) => m.id)).toContain(member.id)
+    })
+
+    it('lets an admin read and change the two amounts, and applies them to the next year recorded', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { member } = await makeNewcomer(em)
+
+      const before = await request.withSession(adminSession).get('/admin/membership-fee-settings')
+      const changed = await request
+        .withSession(adminSession)
+        .put('/admin/membership-fee-settings')
+        .send({ householdAmountCents: 1200, singleAmountCents: 600 })
+      const recorded = await request
+        .withSession(adminSession)
+        .post(`/admin/members/${member.id}/fee/payments`)
+        .send({ ...payment, amountCents: 600, category: 'single' })
+
+      expect(before.body).toEqual({ householdAmountCents: 1000, singleAmountCents: 500 })
+      expect(changed.body).toEqual({ householdAmountCents: 1200, singleAmountCents: 600 })
+      expect(recorded.body.expectedAmountCents).toBe(600)
+    })
+
+    it('refuses the amounts to a plain member, and a zero or negative amount', async (context) => {
+      const { em, request } = context
+      const adminSession = await arrangeAdmin(em)
+      const { user } = await createMemberData(em, { status: 'active' })
+      const plain = createSessionFromUser(user)
+
+      const read = await request.withSession(plain).get('/admin/membership-fee-settings')
+      const write = await request
+        .withSession(plain)
+        .put('/admin/membership-fee-settings')
+        .send({ householdAmountCents: 1200, singleAmountCents: 600 })
+      const zero = await request
+        .withSession(adminSession)
+        .put('/admin/membership-fee-settings')
+        .send({ householdAmountCents: 0, singleAmountCents: 600 })
+      const negative = await request
+        .withSession(adminSession)
+        .put('/admin/membership-fee-settings')
+        .send({ householdAmountCents: 1200, singleAmountCents: -5 })
+
+      expect([read.status, write.status, zero.status, negative.status]).toEqual([
+        403, 403, 400, 400,
+      ])
     })
   })
 })

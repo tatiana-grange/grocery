@@ -10,7 +10,7 @@ import type { User } from '../../auth/auth.entity'
 import { createProductData } from '../../catalog/catalog.factory'
 import type { Product } from '../../catalog/entities/product.entity'
 import type { Member } from '../../members/entities/member.entity'
-import type { MembershipFee } from '../../members/entities/membership-fee.entity'
+import { MembershipFee } from '../../members/entities/membership-fee.entity'
 import { createMemberData } from '../../members/members.factory'
 import { AccountingModule } from '../accounting.module'
 import type { ExportName, ProfitAndLoss } from '../contracts/accounting.contract'
@@ -441,6 +441,52 @@ describe('accounting exports (e2e)', () => {
         ['adjustment', 'cash', '-2.00', ''],
       ])
       expect(sum(rows, 7)).toBe(figures.membershipFeesCents)
+    })
+
+    it('a fee taken from the wallet: in membership-fees with method wallet, in wallet-movements as membership_fee, same headers', async () => {
+      const newcomer = await createMemberData(em, {
+        user: { name: 'Nina Newcomer' },
+        withCurrentMembership: false,
+      })
+      const fee = new MembershipFee()
+      fee.member = newcomer.member
+      fee.year = 2026
+      fee.category = 'single'
+      fee.expectedAmountCents = 500
+      await em.persist(fee).flush()
+      const at = new Date('2026-03-08T10:00:00Z')
+      const movement = await insertWalletEntry(em, {
+        member: newcomer.member,
+        reason: 'membership_fee',
+        amountCents: -500,
+        at,
+        recordedBy: newcomer.user,
+      })
+      await insertFeePayment(em, {
+        fee,
+        recordedBy: newcomer.user,
+        amountCents: 500,
+        paidAt: at,
+        method: 'wallet',
+        walletEntry: movement,
+      })
+
+      const fees = await table('membership-fees')
+      const movements = await table('wallet-movements')
+      const figures = await pnl()
+
+      expect(fees.header).toEqual(HEADERS['membership-fees'])
+      expect(fees.rows).toHaveLength(1)
+      expect(fees.rows[0].slice(4)).toEqual(['Nina Newcomer', 'payment', 'wallet', '5.00', ''])
+      expect(sum(fees.rows, 7)).toBe(figures.membershipFeesCents)
+      expect(movements.header).toEqual(HEADERS['wallet-movements'])
+      expect(movements.rows).toHaveLength(1)
+      expect(movements.rows[0].slice(4, 8)).toEqual([
+        'Nina Newcomer',
+        'membership_fee',
+        '',
+        '-5.00',
+      ])
     })
 
     it('expenses: rows and cancellations in the period, with totals that match the P&L, per category too', async () => {

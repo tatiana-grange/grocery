@@ -259,6 +259,36 @@ describe('profit and loss (e2e)', () => {
     })
   })
 
+  describe('a membership fee taken from the wallet', () => {
+    it('a fee taken from the wallet counts as membership fee and not as a sale', async () => {
+      const newcomer = await createMemberData(em, {
+        user: { name: 'Nina Newcomer' },
+        roles: ['member'],
+        withCurrentMembership: false,
+      })
+      await insertWalletEntry(em, {
+        member: newcomer.member,
+        reason: 'payment_received',
+        amountCents: 3000,
+        at: new Date(),
+        paymentMethod: 'cash',
+        recordedBy: adminUser,
+      })
+      const today = toParisDay(new Date())
+
+      const express = await request
+        .withSession(distributor)
+        .post(`/distribution/members/${newcomer.member.id}/express-orders`)
+        .send({ lines: [{ productId: product.id, quantity: 2 }], membershipCategory: 'single' })
+      const result = await pnl(today, today)
+
+      expect(express.status).toBe(201)
+      expect(result.salesCents).toBe(600)
+      expect(result.membershipFeesCents).toBe(500)
+      expect(result.resultCents).toBe(600 + 500 - result.costOfGoodsSoldCents)
+    })
+  })
+
   describe('expenses', () => {
     it('sums by category, lists all six categories, and nets a cancelled expense to 0', async () => {
       await insertExpense(em, {

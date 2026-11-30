@@ -3,6 +3,31 @@
 Project history, newest first. Written by hand, one dated entry per
 task — never generated.
 
+## 2026-11-30
+
+- Yearly membership fee: built, reviewed and closed on `feat/yearly-membership-fee`.
+  - **What changed.** The general assembly set the fee at 5 € for a single person and 10 € for a
+    household, once per calendar year. The first purchase of a year that has no membership adds
+    it, online and at the counter. The member, or the distributor, chooses the category before
+    confirming. The fee is taken from the wallet at once, as a movement of its own
+    (`membership_fee`), never as an order line. It reaches the profit-and-loss account and the
+    fees export as a fee, never as a sale.
+  - **How it works.** `membershipFee` now holds one row per member and year, with a category
+    and the amount it was recorded with. A year is covered as soon as its row exists, paid or
+    not (the Architect's ruling). The old rows became the 2026 memberships. The member row is
+    locked, so two purchases at once record the year once. An admin changes the two amounts and
+    can still record a year by hand. `MEMBERSHIP_FEE_DEFAULT_CENTS` is gone.
+  - **On the way.** Docker stopped answering for part of the afternoon, and the gates waited. The
+    accounting step had no red test of its own, because the queries already read the new rows.
+    A mutation check stood in for it, on the Architect's ruling. Two reviewers found 23 points;
+    16 were fixed and 7 answered in the work document. A fix that exported constants from an
+    entity file broke the API at start-up while the tests stayed green; it was caught and fixed.
+  - **Gates.** All five green: 970 API tests, 245 of 246 browser tests. The one failure was the
+    known flaky `wallet-topup.spec.ts`, which passed when rerun alone. No existing test was
+    edited.
+  - **Left open.** For the human: an unpaid 2026 row covers 2026, which reads the spec's "records
+    the year's membership as paid" loosely. The retro proposals are in the archived spec.
+
 ## 2026-11-26
 
 - E-mail templates: built, reviewed and closed on `feat/email-templates`, stacked on

@@ -88,6 +88,23 @@ While the balance is below zero:
 One purchase guard in `apps/api/src/modules/wallet/purchase-guard.ts` is the only code that
 refuses a purchase for a balance reason. The counter and the online shop both call it.
 
+## Yearly membership fee (added on 2026-11-30)
+
+The first purchase of an uncovered calendar year carries the membership, online and at the
+counter. The member, or the distributor at the counter, chooses household or single person
+before confirming. See [Lot 1](/grocery/project/lot-1-foundation) for the membership year itself.
+
+- The fee is one negative ledger row with the reason `membership_fee`, written in the same
+  transaction as the order or the express sale. It is never an order line, so handovers, stock
+  and sales do not see it.
+- Online, the fee is taken when the order is confirmed, not at the handover. The balance must
+  cover it: `PurchaseGuard.assertFeeCovered` refuses with `insufficient_balance` and the
+  shortfall. The products keep the old online rule, where only a negative balance blocks.
+- At the counter, the balance must cover the products plus the fee.
+- A missing category is refused with `membership_category_required`, and nothing is written.
+- Reversing an express sale gives back only the products. The fee stays: there is no refund of
+  a membership.
+
 ### E-mails
 
 When a correction leaves the balance below zero, one mail goes to the member and one to each

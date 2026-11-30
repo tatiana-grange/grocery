@@ -1,6 +1,7 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs'
 import { Module } from '@nestjs/common'
 import { InventoryModule } from '../inventory/inventory.module'
+import { MembersModule } from '../members/members.module'
 import { WalletModule } from '../wallet/wallet.module'
 import { CartController } from './cart.controller'
 import { CartService } from './cart.service'
@@ -14,9 +15,11 @@ import { OrdersService } from './orders.service'
 @Module({
   // The cart splits each line by what is on the shelf, which lives in the inventory ledger.
   // The wallet gives the purchase guard that refuses a member whose balance is below zero.
+  // The members module says whether the yearly membership is due with a checkout.
   imports: [
     MikroOrmModule.forFeature([Cart, CartLine, Order, OrderLine]),
     InventoryModule,
+    MembersModule,
     WalletModule,
   ],
   controllers: [CartController],
