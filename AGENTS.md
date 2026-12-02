@@ -65,6 +65,14 @@ the chisel block, because `chisel update` rewrites the block and the files chise
   test is reported, not ticked. Write the step's first failing test file before any production
   file of that step; a test written after the code has to be made red by breaking the code, which
   proves less.
+- **A guard test is not a first failing test.** A test that guards against a regression (a query
+  count, "nothing new shows") passes before the code exists, so it cannot go red. The plan marks
+  it as a guard and names another test as the step's first failing test. In GRO-7, the plan named
+  a query count test as a first failing test, and it never went red.
+- **Typecheck before a green commit.** Vitest runs the tests without checking types. Before a
+  green commit, the Typist runs the typecheck of each package it touched (`pnpm --filter=<package>
+  typecheck`). In GRO-7, step 2 was committed green with a broken typecheck and needed a fix
+  commit.
 - **Who writes the corrections.** The Architect writes the "Corrections at the reading" section of
   the work document, signs it, and dates it. The Mason rereads the file before editing it, because
   `oxfmt` may have reformatted it.
@@ -82,7 +90,8 @@ the chisel block, because `chisel update` rewrites the block and the files chise
   it a folder: a folder run rewrites every unformatted file in it (lot 7 rewrote an unrelated
   page). `oxfmt` fails with "Expected at least one target file" on a very long list of paths, so
   pass them in batches of a few files. `pnpm fmt:check` fails on files that were already
-  unformatted: look for your own file names in its output, not at its exit code.
+  unformatted: look for your own file names in its output, not at its exit code. In a review, a
+  line that `oxfmt` rewrapped in a file the task touched is not a finding.
 - **Docs front matter.** A colon in a `description` breaks `astro build`. Quote any description
   that holds one, and run the documentation build when you add a page.
 - **Forms.** `frontend.mdx` asks for react-hook-form. A small dialog with one or two fields may use

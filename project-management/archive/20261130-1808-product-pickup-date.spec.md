@@ -170,3 +170,8 @@ here (reserved for the human). Nothing below is applied; each waits for its owne
    formatter like `formatDistributionDay` can only be proved through the browser suite, which
    checks the French month by a regular expression. A small vitest project for
    `apps/web-spa/app/features/**/utils` would test such helpers in milliseconds.
+
+**The human's decision, 2026-12-02.** Proposals 1, 2 and 3 accepted. Each became a rule in the
+project section of `AGENTS.md`, outside the chisel block so that `chisel update` keeps it: "Typecheck
+before a green commit", "A guard test is not a first failing test", and one sentence at the end of
+"Formatting" for the rewraps. Proposal 4 refused: no unit test runner in the SPA.
