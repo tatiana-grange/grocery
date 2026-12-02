@@ -1120,6 +1120,10 @@ export type ShopProduct = {
         text: string;
         writtenAt: string;
     } | null;
+    /**
+     * The Paris calendar day (YYYY-MM-DD) a pre-order placed now is picked up: the next distribution of the supplier whose order has not left. Null for a product sold only from the shelf, or when the supplier has no schedule that is on.
+     */
+    preOrderPickupDay: string | null;
 };
 
 /**
@@ -1161,6 +1165,10 @@ export type ShopProductDetail = {
         text: string;
         writtenAt: string;
     } | null;
+    /**
+     * The Paris calendar day (YYYY-MM-DD) a pre-order placed now is picked up: the next distribution of the supplier whose order has not left. Null for a product sold only from the shelf, or when the supplier has no schedule that is on.
+     */
+    preOrderPickupDay: string | null;
     description?: string | null;
     barcode?: string | null;
 };

@@ -1252,6 +1252,10 @@ export const zShopProduct = z.object({
             writtenAt: z.string()
         }),
         z.null()
+    ]),
+    preOrderPickupDay: z.union([
+        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        z.null()
     ])
 });
 
@@ -1303,6 +1307,10 @@ export const zShopProductDetail = z.object({
             text: z.string(),
             writtenAt: z.string()
         }),
+        z.null()
+    ]),
+    preOrderPickupDay: z.union([
+        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         z.null()
     ]),
     description: z.optional(z.union([

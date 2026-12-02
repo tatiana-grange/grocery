@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { formatCompositionDay } from '@/features/common/lib/composition-date'
 import { QuickAddToCart } from '@/features/cart/components/quick-add-to-cart'
+import { PickupLines } from '@/features/shop/components/pickup-lines'
 import { StockNotice } from '@/features/shop/components/stock-notice'
 import type { ShopView } from '@/features/shop/hooks/use-shop-view'
 
@@ -65,6 +66,7 @@ export function ProductCard({
             </p>
             <p className="font-serif text-lg font-bold italic">{price}</p>
             {composition}
+            <PickupLines product={product} size="sm" />
           </div>
         </Link>
         <div className="w-36 shrink-0 space-y-1 sm:w-44">
@@ -99,6 +101,7 @@ export function ProductCard({
             {product.name}
           </CardTitle>
           {composition}
+          <PickupLines product={product} size="sm" />
         </CardHeader>
         {!compact && product.labels.length > 0 && (
           <CardContent className="flex min-h-6 flex-wrap gap-1">

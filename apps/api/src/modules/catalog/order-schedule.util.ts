@@ -162,6 +162,51 @@ export function readOrderScheduleRule(columns: SupplierScheduleColumns): OrderSc
   return null
 }
 
+/**
+ * From this instant on, a sent order of the supplier counts as the order of `distribution`:
+ * 00:00 Paris on the previous distribution day. The automatic run's "already sent" test.
+ */
+export function alreadySentSince(
+  rule: OrderScheduleRule,
+  distribution: ScheduledDistribution,
+): Date {
+  return startOfParisDay(previousDistribution(rule, distribution.distributionDay).distributionDay)
+}
+
+/**
+ * The distribution a pre-order placed at `now` joins: the next one, unless its order has left
+ * (sending moment reached, or an order sent at or after `alreadySentSince`); then the one after.
+ *
+ * Moving on once is enough. The distribution after `next` has its sending moment on or after
+ * the day `next` starts, which is still in the future, and its "already sent" window opens on
+ * that same future day. So neither test can already be true for it.
+ */
+export function pickupDistribution(input: {
+  rule: OrderScheduleRule
+  now: Date
+  /** The supplier's latest `sentAt`, or null when no order has ever left. */
+  lastSentAt: Date | null
+}): ScheduledDistribution {
+  const { rule, now, lastSentAt } = input
+  const next = nextDistribution(rule, now)
+  const sendingMomentReached = now >= next.sendingAt
+  const orderGone = lastSentAt !== null && lastSentAt >= alreadySentSince(rule, next)
+  return sendingMomentReached || orderGone ? nextDistribution(rule, next.startsAt) : next
+}
+
+/** The pickup day (YYYY-MM-DD, Paris), or null when the schedule is off or incomplete. */
+export function supplierPickupDay(input: {
+  supplier: SupplierScheduleColumns & { scheduleEnabled: boolean }
+  now: Date
+  lastSentAt: Date | null
+}): string | null {
+  const { supplier, now, lastSentAt } = input
+  if (!supplier.scheduleEnabled) return null
+  const rule = readOrderScheduleRule(supplier)
+  if (!rule) return null
+  return pickupDistribution({ rule, now, lastSentAt }).distributionDay
+}
+
 export interface DueDistributions {
   /** Started, never handled, sending moment after the schedule was switched on: alert. */
   missed: ScheduledDistribution | null

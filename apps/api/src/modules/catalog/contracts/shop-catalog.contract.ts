@@ -64,6 +64,18 @@ export const shopProductSchema = z
     quantityOnHand: z.number().nonnegative(),
     /** The week's composition, when an admin wrote one. Never carries its author. */
     composition: shopProductCompositionSchema.nullable(),
+    /** Null for a shelf-only product, and when the supplier has no schedule that is on. */
+    preOrderPickupDay: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .meta({
+        description:
+          'The Paris calendar day (YYYY-MM-DD) a pre-order placed now is picked up: the next ' +
+          'distribution of the supplier whose order has not left. Null for a product sold only ' +
+          'from the shelf, or when the supplier has no schedule that is on.',
+        examples: ['2026-12-04'],
+      }),
   })
   .meta({ title: 'ShopProduct', description: 'A product as shown in the public shop list' })
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import {
   centsToEur,
   currentPrice,
+  isPreOrderable,
   pricingUnitFor,
   quantityStepGramsFor,
   selectionUnitFor,
@@ -38,6 +39,21 @@ import { Product } from './entities/product.entity'
 import { Referent } from './entities/referent.entity'
 import { Supplier } from './entities/supplier.entity'
 import type { ProductsListResult, ShopCategoryEntry } from './catalog.service'
+
+/** What the shop adds to a product from outside the catalog: stock, composition, pickup day. */
+interface ShopProductExtras {
+  quantityOnHand?: number
+  composition?: ProductComposition | null
+  /** The supplier's pickup day; ignored for an `in_store` product. */
+  pickupDay?: string | null
+}
+
+/** The same extras for a whole page, keyed by product, or by supplier for the pickup day. */
+interface ShopProductsListExtras {
+  quantityOnHandByProduct?: ReadonlyMap<string, number>
+  compositionByProduct?: ReadonlyMap<string, ProductComposition>
+  pickupDayBySupplier?: ReadonlyMap<string, string>
+}
 
 @Injectable()
 export class CatalogMapper {
@@ -237,21 +253,19 @@ export class CatalogMapper {
     }
   }
 
-  /**
-   * `quantityOnHand` is passed in rather than read here: the shop controller derives it from
-   * the inventory ledger. Only the quantity crosses over — the cost price sits next to it in
-   * `StockLevel` and must never reach a `@Public()` response.
-   */
   /** Text and date only: the author is staff information and the shop is public. */
   toShopProductComposition(composition: ProductComposition): ShopProductComposition {
     return { text: composition.text, writtenAt: composition.writtenAt }
   }
 
-  toShopProduct(
-    product: Product,
-    quantityOnHand = 0,
-    composition: ProductComposition | null = null,
-  ): ShopProduct {
+  /**
+   * The extras are passed in rather than read here: the shop controller derives them from the
+   * inventory ledger, the compositions and the suppliers' schedules. Only the quantity crosses
+   * over from stock: the cost price sits next to it in `StockLevel` and must never reach a
+   * `@Public()` response.
+   */
+  toShopProduct(product: Product, extras: ShopProductExtras = {}): ShopProduct {
+    const { quantityOnHand = 0, composition = null, pickupDay = null } = extras
     return {
       id: product.id,
       name: product.name,
@@ -267,33 +281,32 @@ export class CatalogMapper {
       orderingMode: product.orderingMode,
       quantityOnHand,
       composition: composition ? this.toShopProductComposition(composition) : null,
+      preOrderPickupDay: isPreOrderable(product.orderingMode) ? pickupDay : null,
     }
   }
 
-  toShopProductDetail(
-    product: Product,
-    quantityOnHand = 0,
-    composition: ProductComposition | null = null,
-  ): ShopProductDetail {
+  /** The shop product with its description and barcode, for the product page. */
+  toShopProductDetail(product: Product, extras: ShopProductExtras = {}): ShopProductDetail {
     return {
-      ...this.toShopProduct(product, quantityOnHand, composition),
+      ...this.toShopProduct(product, extras),
       description: product.description ?? null,
       barcode: product.barcode ?? null,
     }
   }
 
+  /** One page of the shop, each product with its own extras read from the page's maps. */
   toShopProductsList(
     { products, total, pagination }: ProductsListResult,
-    quantityOnHandByProduct: ReadonlyMap<string, number> = new Map(),
-    compositionByProduct: ReadonlyMap<string, ProductComposition> = new Map(),
+    extras: ShopProductsListExtras = {},
   ): ShopProductsList {
+    const { quantityOnHandByProduct, compositionByProduct, pickupDayBySupplier } = extras
     return {
       data: products.map((product) =>
-        this.toShopProduct(
-          product,
-          quantityOnHandByProduct.get(product.id) ?? 0,
-          compositionByProduct.get(product.id) ?? null,
-        ),
+        this.toShopProduct(product, {
+          quantityOnHand: quantityOnHandByProduct?.get(product.id),
+          composition: compositionByProduct?.get(product.id),
+          pickupDay: pickupDayBySupplier?.get(product.supplier.id),
+        }),
       ),
       meta: {
         itemCount: total,

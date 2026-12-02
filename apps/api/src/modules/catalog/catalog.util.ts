@@ -1,6 +1,7 @@
 import {
   DEFAULT_QUANTITY_STEP_GRAMS,
   DEFAULT_SELECTION_UNIT,
+  type ProductOrderingMode,
   type ProductPricingUnit,
   type ProductSaleMode,
   type ProductSelectionUnit,
@@ -14,6 +15,11 @@ export function eurToCents(eur: number): number {
 
 export function centsToEur(cents: number): number {
   return Math.round(cents) / 100
+}
+
+/** A product that can be pre-ordered, alone or beside the shelf: only it has a pickup day. */
+export function isPreOrderable(orderingMode: ProductOrderingMode): boolean {
+  return orderingMode !== 'in_store'
 }
 
 export function pricingUnitFor(saleMode: ProductSaleMode): ProductPricingUnit {

@@ -17,6 +17,7 @@ import { ProductPrice } from './entities/product-price.entity'
 import { Product } from './entities/product.entity'
 import { Referent } from './entities/referent.entity'
 import { Supplier } from './entities/supplier.entity'
+import { PickupDayService } from './pickup-day.service'
 import { ProductCompositionService } from './product-composition.service'
 import { ShopCatalogController } from './shop-catalog.controller'
 
@@ -42,7 +43,7 @@ import { ShopCatalogController } from './shop-catalog.controller'
     AdminProductsController,
     ShopCatalogController,
   ],
-  providers: [CatalogService, CatalogMapper, ProductCompositionService],
+  providers: [CatalogService, CatalogMapper, ProductCompositionService, PickupDayService],
   exports: [CatalogService],
 })
 export class CatalogModule {}

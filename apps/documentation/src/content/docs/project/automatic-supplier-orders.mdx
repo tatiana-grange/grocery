@@ -1,6 +1,6 @@
 ---
 title: Automatic supplier orders
-description: How a supplier's rhythm gives its distribution and sending dates, and how orders are e-mailed by hand or automatically
+description: How a supplier's rhythm gives its distribution and sending dates, how orders are e-mailed by hand or automatically, and the pickup date the shop shows
 ---
 
 This page extends [lot 3, purchasing](/grocery/project/lot-3-purchasing). Lot 3 gathers the
@@ -28,6 +28,9 @@ at 03:00; when they go back, at the first 02:00.
 The supplier list shows the next distribution and its sending moment. The rule is a pure
 function, `apps/api/src/modules/catalog/order-schedule.util.ts`; the Paris time helpers it
 shares with accounting are in `apps/api/src/common/paris-time.util.ts`.
+
+The same rhythm gives the pickup date the shop shows on a pre-order product: see "The pickup
+date in the shop" below.
 
 ## The order e-mail
 
@@ -80,6 +83,38 @@ logs the failure, and the order stays a draft, visible in the list.
 
 **Tests stay off the clock.** The tests call `runDue` with fixed instants. The API test apps
 never load the scheduler, and the browser suite runs with the job disabled (`E2E=true`).
+
+## The pickup date in the shop
+
+A member who pre-orders a product sees when they will pick it up. The product card and the
+product page show:
+
+- **A pre-order product:** « À retirer le vendredi 4 décembre ». The date is the next
+  distribution of the product's supplier whose order has not left yet.
+- **A product sold from the shelf:** « Disponible à la prochaine distribution », with no date.
+  The cooperative has no calendar of its own distributions; only suppliers have rhythms.
+- **A product sold both ways:** both lines, the date first.
+
+The order of a distribution has left once its sending moment has come, or once an order of this
+supplier was sent since 00:00 on the previous distribution day, by hand or automatically. That
+second test is the automatic run's own "already sent" test: both read the same function,
+`alreadySentSince` in `order-schedule.util.ts`. So the shop and the run never disagree on which
+distribution a new pre-order joins. In both cases the date moves to the distribution after.
+
+A supplier with no schedule, or whose schedule is off, gives no date, even when its rhythm is
+filled in: nobody sends the order on that rhythm, so the date would be a promise nobody keeps.
+The pre-order product then shows no pickup line.
+
+The API computes the date and sends it as `preOrderPickupDay`, a Paris calendar day
+(`YYYY-MM-DD`) on the shop product. The screen only formats it. The date is computed per
+supplier, not per product: a page of products costs one query for the suppliers' schedules and
+one for their last sent orders, whatever the number of products. `PickupDayService`, in the
+catalog module, runs those two queries. It reads purchasing's `SupplierOrder` entity directly,
+so the catalog module never imports the purchasing module.
+
+Between the sending moment and the run's next tick (up to five minutes), the shop already shows
+the later date while the run may still gather a pre-order placed then. The member then gets the
+product earlier than told, never later.
 
 ## Not included
 

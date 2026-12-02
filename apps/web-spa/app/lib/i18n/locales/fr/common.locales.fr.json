@@ -449,6 +449,10 @@
     "composition": {
       "heading": "Composition du {{date}}",
       "mention": "Composition du {{date}}"
+    },
+    "pickup": {
+      "preOrder": "À retirer le {{date}}",
+      "shelf": "Disponible à la prochaine distribution"
     }
   },
   "cart": {

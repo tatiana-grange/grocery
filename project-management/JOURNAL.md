@@ -5,6 +5,29 @@ task — never generated.
 
 ## 2026-11-30
 
+- Product pickup date (GRO-7): built, reviewed and closed on `feat/product-pickup-date`.
+  - **What changed.** The shop's product card and product page say when a member picks the
+    product up. A pre-order product: « À retirer le vendredi 4 décembre ». A shelf product:
+    « Disponible à la prochaine distribution », with no date. A product sold both ways: both
+    lines. A pre-order product whose supplier has no schedule, or a schedule that is off, shows no
+    pickup line.
+  - **How it works.** The date is the supplier's next distribution whose order has not left: its
+    sending moment has not come and no order of that supplier was sent since 00:00 on the previous
+    distribution day. The rule is pure (`pickupDistribution` in `order-schedule.util.ts`). The
+    run's "already sent" boundary moved there as `alreadySentSince`, and the run calls it: same
+    behaviour (the Architect's ruling). The shop product carries `preOrderPickupDay`, a Paris day.
+    `PickupDayService` computes one date per supplier with two queries per page; it reads
+    purchasing's `SupplierOrder` entity, and the catalog module still never imports the purchasing
+    module (ruling). No migration.
+  - **On the way.** The Typist's step 2 commit broke the typecheck and was fixed in the next
+    commit. The query-count test could not go red (it guards against a regression). Two reviewers
+    found 15 points: 6 fixed by the Mason, 8 answered in the work document, and the
+    living docs written at the close.
+  - **Gates.** Lint, typecheck, build and `pnpm test` (1006 API tests) green, again after the
+    review fixes. The full browser run: 253 passed. After the review fixes, the three shop browser
+    specs: 15 passed. Documentation build green.
+  - **Left open.** Four retro proposals in the archived spec.
+
 - Vegetable basket composition (GRO-9): built, reviewed and closed on
   `feat/vegetable-basket-composition`.
   - **What changed.** An admin writes the week's composition of a product, free text, on the

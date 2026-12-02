@@ -1,5 +1,6 @@
-import type { EntityManager } from '@mikro-orm/core'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { MikroORM, type EntityManager } from '@mikro-orm/core'
+import type { INestApplication } from '@nestjs/common'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 /**
  * E2E tests for the public shop catalogue endpoints (`@Public()`, no `Authorization` header
  * required on any route).
@@ -12,19 +13,27 @@ import {
 } from '../../../test/helpers/test-auth.helper'
 import { StockMovement } from '../../inventory/entities/stock-movement.entity'
 import { createMemberData } from '../../members/members.factory'
+import { SupplierOrder } from '../../purchasing/entities/supplier-order.entity'
 import { CatalogModule } from '../catalog.module'
 import { Product } from '../entities/product.entity'
+import { Supplier } from '../entities/supplier.entity'
+import { supplierPickupDay } from '../order-schedule.util'
 
 describe('shopCatalogController (e2e)', () => {
   let request: TestRequest
   let admin: ReturnType<typeof createSessionFromUser>
   let em: EntityManager
+  let app: INestApplication
 
   beforeEach(async (context) => {
-    const { orm, app } = await initializeTestApp({ orm: context.orm }, { imports: [CatalogModule] })
-    context.app = app
+    const { orm, app: testApp } = await initializeTestApp(
+      { orm: context.orm },
+      { imports: [CatalogModule] },
+    )
+    context.app = testApp
+    app = testApp
     em = orm.em.fork()
-    request = createRequest(app)
+    request = createRequest(testApp)
     const { user } = await createMemberData(em, {
       user: { name: 'Admin', email: `admin-${Math.random().toString(36).slice(2)}@example.com` },
       roles: ['member', 'admin'],
@@ -378,6 +387,137 @@ describe('shopCatalogController (e2e)', () => {
       )
       expect(byId.get(first.product.id)?.composition).toBeNull()
       expect(byId.get(second.product.id)?.composition?.text).toBe('Navets')
+    })
+  })
+  describe('pickup day', () => {
+    const FRIDAY_EVERY_WEEK = {
+      scheduleEnabled: true,
+      scheduleFrequency: 'weekly',
+      scheduleWeekParity: 'every',
+      scheduleDistributionWeekday: 5,
+      scheduleSendingWeekday: 3,
+      scheduleSendingHour: 8,
+    } as const
+
+    async function setSchedule(supplierId: string, columns: Partial<Supplier>) {
+      const fork = em.fork()
+      const supplier = await fork.findOneOrFail(Supplier, { id: supplierId })
+      Object.assign(supplier, columns)
+      await fork.flush()
+    }
+
+    async function addProduct(supplierId: string, categoryId: string, orderingMode: string) {
+      const res = await request
+        .withSession(admin)
+        .post('/admin/products')
+        .send({
+          name: `P-${Math.random().toString(36).slice(2, 7)}`,
+          supplierId,
+          categoryId,
+          saleMode: 'unit',
+          orderingMode,
+          initialPriceEur: 2,
+        })
+      return res.body as { id: string }
+    }
+
+    async function markSent(supplierId: string, sentAt: Date) {
+      const fork = em.fork()
+      const order = new SupplierOrder()
+      order.supplier = fork.getReference(Supplier, supplierId)
+      order.status = 'sent'
+      order.sentAt = sentAt
+      await fork.persist(order).flush()
+    }
+
+    const pickupOf = async (productId: string) => {
+      const detail = await request.get(`/shop/products/${productId}`)
+      const list = await request.get('/shop/products')
+      const fromList = list.body.data.find((p: { id: string }) => p.id === productId)
+      return { detail: detail.body, fromList }
+    }
+
+    it('a pre-order product of a supplier whose schedule is on carries its pickup day, on the list and on the detail', async () => {
+      const { product, supplier } = await makeProduct({ orderingMode: 'pre_order' })
+      await setSchedule(supplier.id, FRIDAY_EVERY_WEEK)
+
+      const { detail, fromList } = await pickupOf(product.id)
+
+      const day: string = detail.preOrderPickupDay
+      expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(fromList.preOrderPickupDay).toBe(day)
+      // The clock is real here: only what holds whatever the day is.
+      expect(new Date(`${day}T12:00:00Z`).getUTCDay()).toBe(5)
+      const todayInParis = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(
+        new Date(),
+      )
+      const daysAhead = (Date.parse(day) - Date.parse(todayInParis)) / 86_400_000
+      expect(daysAhead).toBeGreaterThan(0)
+      expect(daysAhead).toBeLessThanOrEqual(14)
+      expect(day).toBe(
+        supplierPickupDay({
+          supplier: { ...FRIDAY_EVERY_WEEK },
+          now: new Date(),
+          lastSentAt: null,
+        }),
+      )
+    })
+
+    it('no-schedule-no-date: a supplier with no schedule, or a schedule that is off, gives null', async () => {
+      const none = await makeProduct({ orderingMode: 'pre_order' })
+      const off = await makeProduct({ orderingMode: 'pre_order' })
+      await setSchedule(off.supplier.id, { ...FRIDAY_EVERY_WEEK, scheduleEnabled: false })
+
+      for (const { product } of [none, off]) {
+        const { detail, fromList } = await pickupOf(product.id)
+        expect(detail.preOrderPickupDay).toBeNull()
+        expect(fromList.preOrderPickupDay).toBeNull()
+        expect(detail.name).toBe('Carrots')
+        expect(detail.orderingMode).toBe('pre_order')
+      }
+    })
+
+    it('an in_store product of a scheduled supplier has no date, a both product has the day', async () => {
+      const { supplier, category } = await makeProduct({ orderingMode: 'pre_order' })
+      await setSchedule(supplier.id, FRIDAY_EVERY_WEEK)
+      const shelf = await addProduct(supplier.id, category.id, 'in_store')
+      const both = await addProduct(supplier.id, category.id, 'both')
+
+      expect((await pickupOf(shelf.id)).detail.preOrderPickupDay).toBeNull()
+      expect((await pickupOf(shelf.id)).fromList.preOrderPickupDay).toBeNull()
+      const bothPickup = await pickupOf(both.id)
+      expect(bothPickup.detail.preOrderPickupDay).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(bothPickup.fromList.preOrderPickupDay).toBe(bothPickup.detail.preOrderPickupDay)
+    })
+
+    it('fixed queries: the number of queries of the list does not grow with products or suppliers', async () => {
+      const connection = app.get(MikroORM).em.getConnection()
+      const execute = vi.spyOn(connection, 'execute')
+      const countQueries = async () => {
+        execute.mockClear()
+        await request.get('/shop/products')
+        return execute.mock.calls.length
+      }
+
+      const { supplier, category } = await makeProduct({ orderingMode: 'pre_order' })
+      await setSchedule(supplier.id, FRIDAY_EVERY_WEEK)
+      await markSent(supplier.id, new Date('2026-01-01T10:00:00Z'))
+      const before = await countQueries()
+      // A spy that counts nothing would make this test pass for nothing.
+      expect(before).toBeGreaterThan(0)
+
+      for (let index = 0; index < 11; index += 1) {
+        await addProduct(supplier.id, category.id, 'pre_order')
+      }
+      for (let index = 0; index < 2; index += 1) {
+        const other = await makeSupplier(`Extra-${index}`)
+        await setSchedule(other.id, FRIDAY_EVERY_WEEK)
+        await addProduct(other.id, category.id, 'pre_order')
+        await markSent(other.id, new Date('2026-01-01T10:00:00Z'))
+      }
+      const after = await countQueries()
+
+      expect(after).toBe(before)
     })
   })
 })

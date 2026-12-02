@@ -2,11 +2,10 @@ import { EntityManager, LockMode } from '@mikro-orm/core'
 import { EnsureRequestContext } from '@mikro-orm/decorators/legacy'
 import { Injectable, Logger } from '@nestjs/common'
 import { describeError } from '../../common/error.util'
-import { startOfParisDay } from '../../common/paris-time.util'
 import { Supplier } from '../catalog/entities/supplier.entity'
 import {
+  alreadySentSince,
   findDueDistributions,
-  previousDistribution,
   readOrderScheduleRule,
   type OrderScheduleRule,
   type ScheduledDistribution,
@@ -82,7 +81,9 @@ export class SupplierOrderScheduleService {
       try {
         outcomes.push(await this.runSupplier(supplierId, now))
       } catch (error) {
-        this.logger.error(`Automatic run failed for supplier ${supplierId}: ${describeError(error)}`)
+        this.logger.error(
+          `Automatic run failed for supplier ${supplierId}: ${describeError(error)}`,
+        )
       }
     }
     return outcomes
@@ -157,10 +158,9 @@ export class SupplierOrderScheduleService {
     rule: OrderScheduleRule
     distribution: ScheduledDistribution
   }): Promise<boolean> {
-    const previous = previousDistribution(rule, distribution.distributionDay)
     const count = await em.count(SupplierOrder, {
       supplier: supplier.id,
-      sentAt: { $gte: startOfParisDay(previous.distributionDay) },
+      sentAt: { $gte: alreadySentSince(rule, distribution) },
     })
     return count > 0
   }

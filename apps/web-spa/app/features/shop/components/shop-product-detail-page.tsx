@@ -9,6 +9,7 @@ import { Link, useParams } from 'react-router'
 import { AddToCartForm } from '@/features/cart/components/add-to-cart-form'
 import { isNotFound } from '@/features/common/lib/api-error'
 import { formatCompositionDay } from '@/features/common/lib/composition-date'
+import { PickupLines } from '@/features/shop/components/pickup-lines'
 import { StockNotice } from '@/features/shop/components/stock-notice'
 import { shopProductDetailQueryOptions } from '@/features/shop/utils/shop-queries'
 
@@ -100,6 +101,8 @@ export default function ShopProductDetailPage() {
             </p>
             <StockNotice product={product} />
           </div>
+
+          <PickupLines product={product} size="base" />
 
           {product.composition && (
             <div

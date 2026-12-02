@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  alreadySentSince,
   findDueDistributions,
   isDistributionDay,
   isoWeekNumber,
   latestStartedDistribution,
   nextDistribution,
+  pickupDistribution,
   previousDistribution,
   readOrderScheduleRule,
   sendingDayFor,
+  supplierPickupDay,
 } from '../order-schedule.util'
 import type { MonthWeek, OrderScheduleRule } from '../order-schedule.util'
 
@@ -266,5 +269,92 @@ describe('findDueDistributions', () => {
     expect(
       findDueDistributions({ ...base, activeSince: late, now: new Date('2026-12-04T10:00:00Z') }),
     ).toEqual({ missed: null, due: null })
+  })
+})
+
+describe('pickupDistribution', () => {
+  const friday = weeklyRule('every')
+  const pickup = (now: string, lastSentAt: string | null = null, rule = friday): string =>
+    pickupDistribution({
+      rule,
+      now: new Date(now),
+      lastSentAt: lastSentAt ? new Date(lastSentAt) : null,
+    }).distributionDay
+
+  it('next-open-distribution: weekly on Friday, sent Wednesday 8:00; on Monday 30 November 2026 the pickup is Friday 4 December', () => {
+    expect(pickup('2026-11-30T10:00:00Z')).toBe('2026-12-04')
+  })
+
+  it('before the sending moment the pickup stays the next distribution', () => {
+    // Wednesday 2 December 07:59 Paris is 06:59 UTC.
+    expect(pickup('2026-12-02T06:59:00Z')).toBe('2026-12-04')
+  })
+
+  it('after-sending-moves-on: at 08:00 sharp and later the pickup is the distribution after', () => {
+    expect(pickup('2026-12-02T07:00:00Z')).toBe('2026-12-11')
+    expect(pickup('2026-12-02T08:00:00Z')).toBe('2026-12-11')
+  })
+
+  it('order-already-gone-moves-on, paris-day: an order sent Friday 27 November 00:30 Paris counts, one sent Thursday 23:30 Paris does not', () => {
+    expect(pickup('2026-11-30T10:00:00Z', '2026-11-26T23:30:00Z')).toBe('2026-12-11')
+    expect(pickup('2026-11-30T10:00:00Z', '2026-11-26T22:30:00Z')).toBe('2026-12-04')
+  })
+
+  it('a manual send on Saturday 28 November, after Friday, counts for the next distribution', () => {
+    expect(pickup('2026-11-30T10:00:00Z', '2026-11-28T10:00:00Z')).toBe('2026-12-11')
+  })
+
+  it('an order gone and a sending moment passed together still give 11 December, never 18', () => {
+    expect(pickup('2026-12-02T09:00:00Z', '2026-12-02T07:00:00Z')).toBe('2026-12-11')
+  })
+
+  it('the monthly flour rule: 4 December on 30 November, 1 January 2027 on 2 December 09:00', () => {
+    expect(pickup('2026-11-30T10:00:00Z', null, FLOUR)).toBe('2026-12-04')
+    expect(pickup('2026-12-02T08:00:00Z', null, FLOUR)).toBe('2027-01-01')
+  })
+})
+
+describe('alreadySentSince', () => {
+  it('for 4 December it is 00:00 Paris on 27 November', () => {
+    const next = nextDistribution(weeklyRule('every'), new Date('2026-11-30T10:00:00Z'))
+
+    expect(alreadySentSince(weeklyRule('every'), next).toISOString()).toBe(
+      '2026-11-26T23:00:00.000Z',
+    )
+  })
+})
+
+describe('supplierPickupDay', () => {
+  const columns = {
+    scheduleFrequency: 'weekly',
+    scheduleWeekParity: 'every',
+    scheduleMonthWeek: null,
+    scheduleDistributionWeekday: 5,
+    scheduleSendingWeekday: 3,
+    scheduleSendingHour: 8,
+  } as const
+  const now = new Date('2026-11-30T10:00:00Z')
+
+  it('schedule on gives the pickup day', () => {
+    expect(
+      supplierPickupDay({ supplier: { ...columns, scheduleEnabled: true }, now, lastSentAt: null }),
+    ).toBe('2026-12-04')
+  })
+
+  it('no-schedule-no-date: a schedule that is off, or an incomplete rule, gives null', () => {
+    expect(
+      supplierPickupDay({
+        supplier: { ...columns, scheduleEnabled: false },
+        now,
+        lastSentAt: null,
+      }),
+    ).toBeNull()
+    expect(
+      supplierPickupDay({
+        supplier: { ...columns, scheduleSendingHour: null, scheduleEnabled: true },
+        now,
+        lastSentAt: null,
+      }),
+    ).toBeNull()
   })
 })

@@ -11,12 +11,19 @@ export function weekdayName(
   return new Intl.DateTimeFormat(locale, { weekday: style, timeZone: 'UTC' }).format(date)
 }
 
-/** "ven. 4 déc." for a Paris calendar day written `YYYY-MM-DD`. */
-export function formatDistributionDay(day: string, locale: string): string {
+/**
+ * "ven. 4 déc." for a Paris calendar day written `YYYY-MM-DD`; with the `'long'` style,
+ * "vendredi 4 décembre".
+ */
+export function formatDistributionDay(
+  day: string,
+  locale: string,
+  style: 'short' | 'long' = 'short',
+): string {
   return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
+    weekday: style,
     day: 'numeric',
-    month: 'short',
+    month: style,
     timeZone: 'UTC',
   }).format(new Date(`${day}T12:00:00Z`))
 }

@@ -12,6 +12,8 @@ import { AuthGuard } from '../auth/auth.guard'
 import { InventoryService } from '../inventory/inventory.service'
 import { CatalogMapper } from './catalog.mapper'
 import { CatalogService } from './catalog.service'
+import { isPreOrderable } from './catalog.util'
+import { PickupDayService } from './pickup-day.service'
 import { ProductCompositionService } from './product-composition.service'
 import {
   type ShopProductFiltering,
@@ -41,6 +43,7 @@ export class ShopCatalogController {
     private readonly catalog: CatalogService,
     private readonly inventory: InventoryService,
     private readonly compositions: ProductCompositionService,
+    private readonly pickupDays: PickupDayService,
     private readonly mapper: CatalogMapper,
   ) {}
 
@@ -62,7 +65,16 @@ export class ShopCatalogController {
     const levels = await this.inventory.getStockLevels(result.products.map((p) => p.id))
     const quantities = new Map([...levels].map(([id, level]) => [id, level.quantityOnHand]))
     const compositions = await this.compositions.findForProducts(result.products.map((p) => p.id))
-    return this.mapper.toShopProductsList(result, quantities, compositions)
+    // One date per supplier of the page, never per product.
+    const pickupDayBySupplier = await this.pickupDays.findPickupDays(
+      result.products.filter((p) => isPreOrderable(p.orderingMode)).map((p) => p.supplier.id),
+      new Date(),
+    )
+    return this.mapper.toShopProductsList(result, {
+      quantityOnHandByProduct: quantities,
+      compositionByProduct: compositions,
+      pickupDayBySupplier,
+    })
   }
 
   @TypedRoute.Get('products/:id', shopProductDetailSchema)
@@ -70,10 +82,14 @@ export class ShopCatalogController {
     const product = await this.catalog.getShopProductDetail(id)
     const level = await this.inventory.getStockLevel(product.id)
     const compositions = await this.compositions.findForProducts([product.id])
-    return this.mapper.toShopProductDetail(
-      product,
-      level.quantityOnHand,
-      compositions.get(product.id) ?? null,
+    const pickupDays = await this.pickupDays.findPickupDays(
+      isPreOrderable(product.orderingMode) ? [product.supplier.id] : [],
+      new Date(),
     )
+    return this.mapper.toShopProductDetail(product, {
+      quantityOnHand: level.quantityOnHand,
+      composition: compositions.get(product.id) ?? null,
+      pickupDay: pickupDays.get(product.supplier.id) ?? null,
+    })
   }
 }
