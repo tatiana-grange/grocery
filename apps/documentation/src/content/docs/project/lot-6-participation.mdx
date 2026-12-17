@@ -41,6 +41,12 @@ left, and leave again. An admin can sign up or remove any member.
   places can never go below the number of sign-ups. The day and the times can change only while
   nobody is signed up, because moving a booked slot could break the no-overlap rule for the
   members on it. A cancelled slot cannot be edited at all.
+- **Supplier (since GRO-5).** A slot can name the supplier whose order its members collect, or none.
+  The admin list and the slot page show it; members do not see it on the slot card. An archived
+  supplier cannot be attached, but a slot whose supplier was archived since can still be edited.
+  Once the order has gone to the members of the slot, the supplier is locked: the form disables the
+  field and says why. The full rule is in [automatic supplier
+  orders](/grocery/project/automatic-supplier-orders), "The order for the members who collect it".
 - **Past slots.** The admin list hides them. A switch shows them.
 
 ### Time zone
@@ -55,7 +61,8 @@ zone. The "7 days" and "started" checks use the server clock.
 
 A refused action answers 409 with a code. The screen turns each code into one sentence:
 `slot_cancelled`, `slot_ended`, `slot_started`, `slot_full`, `already_signed_up`,
-`overlaps_another_slot`, `too_late_to_leave`, `slot_has_signups`, `places_below_signups`.
+`overlaps_another_slot`, `too_late_to_leave`, `slot_has_signups`, `places_below_signups`,
+`supplier_archived`, `supplier_locked`.
 
 An admin account with no member row gets "Member not found" on the member routes. Such an admin
 uses the admin screens.
@@ -64,9 +71,10 @@ uses the admin screens.
 
 - Hour balances, hour debt per period, and the age-70 exemption.
 - Recording who showed up or who did not.
-- E-mails or any other notification.
+- E-mails or any other notification. Since GRO-5 there is one: the supplier's order, to the members
+  who collect it. Nothing is sent when a slot is cancelled, moved or left.
 - Repeating slots: an admin creates each slot by hand.
-- Linking a slot to a distribution, a supplier collection or any other event.
+- Linking a slot to a distribution or any other event. Since GRO-5 a slot can be linked to a supplier.
 - Transferring hours between members.
 - A slot that crosses midnight in the form. The API accepts one, the form does not build one.
 
@@ -75,7 +83,10 @@ uses the admin screens.
 - `apps/api/src/modules/participation/`: the `Slot` and `SlotSignup` records, the pure sign-up
   rules in `participation.util.ts`, the service with its two row locks (the member, then the
   slot), the two controllers (`admin/slots/*` and `me/slots/*`, `me/signups`) and their tests.
+  `slot-order.util.ts` holds the rule that links an order to its slots, and
+  `slot-order-mail.service.ts` sends the order to the members. Both read purchasing's
+  `SupplierOrder` entity; purchasing imports participation, never the reverse.
 - `apps/web-spa/app/features/participation/`: the member page.
 - `apps/web-spa/app/features/admin-participation/`: the slot list, the slot page and the slot form.
-- `apps/web-spa-e2e/tests/participation-member.spec.ts` and `participation-admin.spec.ts`: the
-  browser tests.
+- `apps/web-spa-e2e/tests/participation-member.spec.ts`, `participation-admin.spec.ts` and
+  `pickup-slot-order.spec.ts`: the browser tests.

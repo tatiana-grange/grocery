@@ -52,5 +52,33 @@ export const emailSamples = {
     reason: 'no_address' as const,
     orderUrl: 'https://app.example.org/admin/purchasing/supplier-orders/order-42',
   },
+  pickupOrderMember: {
+    memberName: 'Mia Dupont',
+    supplierName: 'Moulin Dupont',
+    slotRole: 'Tenir la distribution',
+    slotWhen: 'vendredi 18 décembre 2026, de 09:00 à 12:00',
+    lines: [
+      { productName: 'Farine T65', quantity: 10, unit: 'kg' },
+      { productName: 'Œufs', quantity: 6, unit: 'pièces' },
+      { productName: 'Miel', quantity: 1, unit: 'pièce' },
+    ],
+    contactName: 'Camille Durand',
+    contactPhone: '04 72 00 00 00',
+    address: '12 rue des Halles, 69001 Lyon',
+  },
+  pickupOrderUnreachedAdmin: {
+    supplierName: 'Moulin Dupont',
+    slots: [
+      {
+        slotRole: 'Tenir la distribution',
+        slotWhen: 'vendredi 18 décembre 2026, de 09:00 à 12:00',
+        members: [
+          { name: 'Alice Martin', reason: 'no_address' as const },
+          { name: 'Bruno Petit', reason: 'mail_error' as const },
+        ],
+      },
+    ],
+    orderUrl: 'https://app.example.org/admin/purchasing/supplier-orders/order-42',
+  },
   missedDistribution: { supplierName: 'Moulin Dupont', distributionDay: '4 décembre 2026' },
 }

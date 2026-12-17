@@ -62,9 +62,16 @@ export default function SlotDetailPage() {
       <BackOfficePageHead
         title={slot.roleLabel}
         description={
-          <span className="text-lg">
-            {formatSlotWhen(slot.startsAt, slot.endsAt, i18n.language)}
-          </span>
+          <>
+            <span className="block text-lg">
+              {formatSlotWhen(slot.startsAt, slot.endsAt, i18n.language)}
+            </span>
+            {slot.supplier ? (
+              <span className="block text-lg" data-testid="slot-detail-supplier">
+                {t('adminParticipation.detail.supplier', { name: slot.supplier.name })}
+              </span>
+            ) : null}
+          </>
         }
         figures={
           <BackOfficeFigureCard

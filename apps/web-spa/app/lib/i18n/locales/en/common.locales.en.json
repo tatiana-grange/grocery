@@ -300,7 +300,8 @@
       "nextOrder": "Next order",
       "errors": {
         "name": "The name is required",
-        "contactEmail": "This e-mail address is not valid"
+        "contactEmail": "This e-mail address is not valid",
+        "address": "The address cannot be longer than {{max}} characters"
       },
       "schedule": {
         "action": "Automatic sending",
@@ -334,7 +335,11 @@
         "missing": "Missing: {{fields}}",
         "nextOrder": "Distribution {{distribution}} · sent {{sending}} at {{hour}}:00",
         "saved": "Automatic sending saved"
-      }
+      },
+      "contactName": "Contact name",
+      "contactPhone": "Contact phone",
+      "address": "Pickup address",
+      "addressPlaceholder": "12 Market Street, 69001 Lyon"
     },
     "categories": {
       "name": "Name",
@@ -869,7 +874,9 @@
       "overlaps_another_slot": "This slot overlaps a slot you are already signed up for.",
       "too_late_to_leave": "It is too late to leave: the slot starts in less than 7 days.",
       "slot_has_signups": "This slot has sign-ups: its date and times can no longer change, and it cannot be deleted.",
-      "places_below_signups": "The number of places cannot be lower than the number of sign-ups."
+      "places_below_signups": "The number of places cannot be lower than the number of sign-ups.",
+      "supplier_archived": "This supplier is archived: pick another one.",
+      "supplier_locked": "The order of this supplier has already gone to the members who signed up: the supplier can no longer change. If this is a mistake, cancel this slot and create another one."
     }
   },
   "adminParticipation": {
@@ -891,7 +898,8 @@
       "day": "Day",
       "times": "Times",
       "places": "Signed up",
-      "status": "Status"
+      "status": "Status",
+      "supplier": "Supplier"
     },
     "form": {
       "newTitle": "New slot",
@@ -913,7 +921,11 @@
         "time": "Pick a time.",
         "endBeforeStart": "The end must be after the start.",
         "places": "Enter a number of places from 1 to {{max}}."
-      }
+      },
+      "supplier": "Supplier",
+      "noSupplier": "No supplier",
+      "supplierArchived": "{{name}} (archived)",
+      "supplierLocked": "The order of this supplier has already gone to the members who signed up: the supplier can no longer change. If this is a mistake, cancel this slot and create another one."
     },
     "cancel": {
       "title": "Cancel this slot?",
@@ -943,7 +955,8 @@
       "noSignups": "Nobody is signed up.",
       "addMember": "Sign up a member",
       "remove": "Remove",
-      "removed": "Member removed."
+      "removed": "Member removed.",
+      "supplier": "Supplier: {{name}}"
     }
   },
   "adminAccounting": {

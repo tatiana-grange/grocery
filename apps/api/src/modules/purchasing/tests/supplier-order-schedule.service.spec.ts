@@ -14,6 +14,7 @@ import { createMemberData } from '../../members/members.factory'
 import { Member } from '../../members/entities/member.entity'
 import { OrderLine } from '../../orders/entities/order-line.entity'
 import { Order } from '../../orders/entities/order.entity'
+import { SlotOrderMailService } from '../../participation/slot-order-mail.service'
 import { SupplierOrder } from '../entities/supplier-order.entity'
 import { SupplierOrderLine } from '../entities/supplier-order-line.entity'
 import { PurchasingMapper } from '../purchasing.mapper'
@@ -50,12 +51,14 @@ describe('SupplierOrderScheduleService.runDue', () => {
       {} as InventoryService,
       new SupplierOrderMailService(email, new PurchasingMapper()),
       new SupplierOrderNoticeService(forkEm, email),
+      new SlotOrderMailService(forkEm, email),
     )
     return new SupplierOrderScheduleService(
       forkEm,
       purchasing,
       new SupplierOrderMailService(email, new PurchasingMapper()),
       new SupplierOrderNoticeService(forkEm, email),
+      new SlotOrderMailService(forkEm, email),
     )
   }
 

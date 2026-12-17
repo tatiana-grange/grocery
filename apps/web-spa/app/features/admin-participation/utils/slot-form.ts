@@ -16,6 +16,8 @@ export interface SlotFormValues {
   startTime: string
   endTime: string
   places: string
+  /** The id of the supplier, or an empty text for none. */
+  supplierId: string
 }
 
 /**
@@ -44,6 +46,7 @@ export function createSlotFormSchema(t: TFunction, { timesLocked }: { timesLocke
           (value) => Number(value) >= 1 && Number(value) <= MAX_PLACES,
           t('adminParticipation.form.error.places', { max: MAX_PLACES }),
         ),
+      supplierId: z.string(),
     })
     .refine((values) => timesLocked || values.endTime > values.startTime, {
       path: ['endTime'],

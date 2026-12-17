@@ -300,7 +300,8 @@
       "nextOrder": "Prochaine commande",
       "errors": {
         "name": "Le nom est obligatoire",
-        "contactEmail": "Cette adresse e-mail n'est pas valide"
+        "contactEmail": "Cette adresse e-mail n'est pas valide",
+        "address": "L'adresse ne peut pas dépasser {{max}} caractères"
       },
       "schedule": {
         "action": "Envoi automatique",
@@ -334,7 +335,11 @@
         "missing": "Il manque : {{fields}}",
         "nextOrder": "Distribution {{distribution}} · envoi {{sending}} à {{hour}} h",
         "saved": "Envoi automatique enregistré"
-      }
+      },
+      "contactName": "Nom du contact",
+      "contactPhone": "Téléphone du contact",
+      "address": "Adresse de retrait",
+      "addressPlaceholder": "12 rue des Halles, 69001 Lyon"
     },
     "categories": {
       "name": "Nom",
@@ -869,7 +874,9 @@
       "overlaps_another_slot": "Ce créneau chevauche un créneau auquel vous êtes déjà inscrit·e.",
       "too_late_to_leave": "Il est trop tard pour se désinscrire : le créneau commence dans moins de 7 jours.",
       "slot_has_signups": "Ce créneau a des inscrits : la date et les heures ne peuvent plus changer, et il ne peut pas être supprimé.",
-      "places_below_signups": "Le nombre de places ne peut pas être inférieur au nombre d'inscrits."
+      "places_below_signups": "Le nombre de places ne peut pas être inférieur au nombre d'inscrits.",
+      "supplier_archived": "Ce fournisseur est archivé : choisissez-en un autre.",
+      "supplier_locked": "La commande de ce fournisseur est déjà partie aux inscrits : le fournisseur ne peut plus changer. En cas d'erreur, annulez ce créneau et créez-en un autre."
     }
   },
   "adminParticipation": {
@@ -891,7 +898,8 @@
       "day": "Jour",
       "times": "Horaires",
       "places": "Inscrits",
-      "status": "État"
+      "status": "État",
+      "supplier": "Fournisseur"
     },
     "form": {
       "newTitle": "Nouveau créneau",
@@ -913,7 +921,11 @@
         "time": "Choisissez une heure.",
         "endBeforeStart": "La fin doit être après le début.",
         "places": "Saisissez un nombre de places entre 1 et {{max}}."
-      }
+      },
+      "supplier": "Fournisseur",
+      "noSupplier": "Aucun fournisseur",
+      "supplierArchived": "{{name}} (archivé)",
+      "supplierLocked": "La commande de ce fournisseur est déjà partie aux inscrits : le fournisseur ne peut plus changer. En cas d'erreur, annulez ce créneau et créez-en un autre."
     },
     "cancel": {
       "title": "Annuler ce créneau ?",
@@ -943,7 +955,8 @@
       "noSignups": "Personne n'est inscrit.",
       "addMember": "Inscrire un adhérent",
       "remove": "Retirer",
-      "removed": "Adhérent retiré."
+      "removed": "Adhérent retiré.",
+      "supplier": "Fournisseur : {{name}}"
     }
   },
   "adminAccounting": {

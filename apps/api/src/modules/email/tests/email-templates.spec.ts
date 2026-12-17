@@ -6,6 +6,8 @@ import {
   renderNegativeBalanceAdminEmail,
   renderMissedDistributionEmail,
   renderNegativeBalanceMemberEmail,
+  renderPickupOrderMemberEmail,
+  renderPickupOrderUnreachedAdminEmail,
   renderSupplierOrderEmail,
   renderSupplierOrderSendFailedEmail,
   renderUnderpaidTopupAdminEmail,
@@ -211,6 +213,118 @@ describe('e-mail templates', () => {
       expect(actualMail.text).toContain('à la main')
       expect(actualMail.text).toContain("le serveur d'e-mail a refusé le message")
       expect(actualMail.text).not.toContain("pas d'adresse e-mail")
+    })
+  })
+
+  describe('pickup order mails', () => {
+    const member = emailSamples.pickupOrderMember
+
+    it('gives the member the supplier, the slot, every line and every contact field in both versions', async () => {
+      const actualMail = await renderPickupOrderMemberEmail(member)
+
+      expect(actualMail.subject).toBe('Commande à récupérer : Moulin Dupont')
+      for (const version of [actualMail.html, actualMail.text]) {
+        expect(version).toContain('Moulin Dupont')
+        expect(version).toContain('Mia Dupont')
+        expect(version).toContain('Récupérer la commande')
+        expect(version).toContain('vendredi 18 décembre 2026, de 09:00 à 12:00')
+        expect(version).toContain('Farine T65 : 10 kg')
+        expect(version).toContain('Œufs : 6 pièces')
+        expect(version).toContain('Miel : 1 pièce')
+        expect(version).toContain('Camille Durand')
+        expect(version).toContain('04 72 00 00 00')
+        expect(version).toContain('12 rue des Halles, 69001 Lyon')
+      }
+    })
+
+    it('shows no contact line when the contact fields are empty', async () => {
+      const actualMail = await renderPickupOrderMemberEmail({
+        ...member,
+        contactName: undefined,
+        contactPhone: '   ',
+        address: undefined,
+      })
+
+      for (const version of [actualMail.html, actualMail.text]) {
+        expect(version).not.toContain('Contact')
+        expect(version).not.toContain('Téléphone')
+        expect(version).not.toContain('Adresse')
+      }
+      expect(actualMail.text).toContain('Farine T65 : 10 kg')
+    })
+
+    it('shows only the contact lines that are filled in', async () => {
+      const actualMail = await renderPickupOrderMemberEmail({
+        ...member,
+        contactName: undefined,
+        contactPhone: undefined,
+      })
+
+      expect(actualMail.text).toContain('Adresse : 12 rue des Halles, 69001 Lyon')
+      expect(actualMail.text).not.toContain('Contact')
+      expect(actualMail.text).not.toContain('Téléphone')
+    })
+
+    it('escapes every name typed by a person', async () => {
+      const actualMail = await renderPickupOrderMemberEmail({
+        ...member,
+        memberName: '<b>Mia</b>',
+        supplierName: '<b>Moulin</b>',
+        slotRole: '<i>Retrait</i>',
+        lines: [{ productName: '<u>Farine</u>', quantity: 1, unit: 'kg' }],
+        contactName: '<s>Camille</s>',
+        address: '<em>Rue</em>',
+      })
+
+      for (const tag of ['<b>', '<i>', '<u>', '<s>', '<em>']) {
+        expect(actualMail.html).not.toContain(tag)
+      }
+      expect(actualMail.html).toContain('&lt;b&gt;Mia')
+      expect(actualMail.html).toContain('&lt;u&gt;Farine')
+    })
+
+    it('holds no price', async () => {
+      const actualMail = await renderPickupOrderMemberEmail(member)
+
+      expect(actualMail.html).not.toContain('€')
+      expect(actualMail.text).not.toContain('€')
+    })
+
+    it('names, for the admins, each slot with the members not reached and why', async () => {
+      const unreached = emailSamples.pickupOrderUnreachedAdmin
+      const actualMail = await renderPickupOrderUnreachedAdminEmail(unreached)
+
+      expect(actualMail.subject).toBe('Commande non transmise : Moulin Dupont')
+      for (const version of [actualMail.html, actualMail.text]) {
+        expect(version).toContain('Moulin Dupont')
+        expect(version).toContain('Tenir la distribution')
+        expect(version).toContain('vendredi 18 décembre 2026, de 09:00 à 12:00')
+        expect(version).toContain('Alice Martin')
+        expect(version).toContain('Bruno Petit')
+        expect(version).toContain('Transmettez-leur la commande vous-même')
+        expect(version).toContain(unreached.orderUrl)
+      }
+      expect(actualMail.text).toContain("pas d'adresse e-mail")
+      expect(actualMail.text).toContain("le serveur d'e-mail a refusé le message")
+      expect(actualMail.text).toContain('Voir la commande')
+    })
+
+    it('escapes the names in the alert to the admins', async () => {
+      const actualMail = await renderPickupOrderUnreachedAdminEmail({
+        supplierName: '<b>Moulin</b>',
+        slots: [
+          {
+            slotRole: '<i>Retrait</i>',
+            slotWhen: 'vendredi 18 décembre 2026, de 09:00 à 12:00',
+            members: [{ name: '<u>Alice</u>', reason: 'no_address' }],
+          },
+        ],
+        orderUrl: 'https://app.example.org/admin/purchasing/supplier-orders/order-42',
+      })
+
+      for (const tag of ['<b>', '<i>', '<u>']) {
+        expect(actualMail.html).not.toContain(tag)
+      }
     })
   })
 })

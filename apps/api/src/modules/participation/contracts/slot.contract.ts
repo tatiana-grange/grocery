@@ -37,6 +37,8 @@ export const SLOT_EDIT_REFUSALS = [
   'slot_cancelled',
   'slot_has_signups',
   'places_below_signups',
+  'supplier_archived',
+  'supplier_locked',
 ] as const
 export const slotEditRefusalSchema = z.enum(SLOT_EDIT_REFUSALS).meta({
   title: 'SlotEditRefusal',
@@ -58,10 +60,20 @@ const slotBaseShape = {
   cancelledAt: z.date().nullish(),
 }
 
-export const adminSlotSchema = z.object(slotBaseShape).meta({
-  title: 'AdminSlot',
-  description: 'A participation slot as the back office sees it, with its counts.',
-})
+export const slotSupplierSchema = z
+  .object({ id: z.string().uuid(), name: z.string(), isArchived: z.boolean() })
+  .meta({
+    title: 'SlotSupplier',
+    description: 'The supplier whose order the members on a slot collect.',
+  })
+export type SlotSupplier = z.infer<typeof slotSupplierSchema>
+
+export const adminSlotSchema = z
+  .object({ ...slotBaseShape, supplier: slotSupplierSchema.nullable() })
+  .meta({
+    title: 'AdminSlot',
+    description: 'A participation slot as the back office sees it, with its counts.',
+  })
 export type AdminSlot = z.infer<typeof adminSlotSchema>
 
 export const slotSignupSchema = z
@@ -75,7 +87,17 @@ export const slotSignupSchema = z
 export type SlotSignup = z.infer<typeof slotSignupSchema>
 
 export const adminSlotDetailSchema = z
-  .object({ ...slotBaseShape, signups: z.array(slotSignupSchema) })
+  .object({
+    ...slotBaseShape,
+    supplier: slotSupplierSchema.nullable(),
+    /**
+     * True when the order of the slot's supplier already went to the members signed up here, so
+     * the supplier can no longer change. Computed on each read, so it can go away: when the
+     * last sign-up leaves, an earlier slot takes the order, or the supplier's rhythm changes.
+     */
+    isSupplierLocked: z.boolean(),
+    signups: z.array(slotSignupSchema),
+  })
   .meta({
     title: 'AdminSlotDetail',
     description: 'A slot with the members signed up on it, oldest sign-up first.',
@@ -106,6 +128,7 @@ export type MySignup = z.infer<typeof mySignupSchema>
 export const slotInputSchema = adminSlotSchema
   .pick({ roleLabel: true, startsAt: true, endsAt: true, places: true })
   .extend({
+    supplierId: z.string().uuid().nullish(),
     roleLabel: adminSlotSchema.shape.roleLabel.trim().min(1).max(120),
     startsAt: z.coerce.date(),
     endsAt: z.coerce.date(),
@@ -119,7 +142,8 @@ export const slotInputSchema = adminSlotSchema
     title: 'SlotInput',
     description:
       'A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to ' +
-      '200, and the end must be after the start. Cancelling is a separate route.',
+      '200, and the end must be after the start. A supplier left out or null means no supplier. ' +
+      'Cancelling is a separate route.',
     examples: [
       {
         roleLabel: 'Run the distribution',

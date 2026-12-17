@@ -71,6 +71,7 @@ export default function SlotsListPage() {
               <TableHead>{t('adminParticipation.columns.role')}</TableHead>
               <TableHead>{t('adminParticipation.columns.day')}</TableHead>
               <TableHead>{t('adminParticipation.columns.times')}</TableHead>
+              <TableHead>{t('adminParticipation.columns.supplier')}</TableHead>
               <TableHead>{t('adminParticipation.columns.places')}</TableHead>
               <TableHead>{t('adminParticipation.columns.status')}</TableHead>
               <TableHead className="w-0" />
@@ -80,7 +81,7 @@ export default function SlotsListPage() {
             {isLoading &&
               Array.from({ length: 4 }).map((_, index) => (
                 <TableRow key={index}>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={7}>
                     <Skeleton className="h-5 w-full" />
                   </TableCell>
                 </TableRow>
@@ -89,7 +90,7 @@ export default function SlotsListPage() {
             {!isLoading && data?.data.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="py-10 text-center text-muted-foreground"
                   data-testid="slots-empty"
                 >
@@ -103,6 +104,7 @@ export default function SlotsListPage() {
                 <TableCell className="font-medium">{slot.roleLabel}</TableCell>
                 <TableCell>{formatSlotDay(slot.startsAt, i18n.language)}</TableCell>
                 <TableCell>{formatSlotTimes(slot.startsAt, slot.endsAt, i18n.language)}</TableCell>
+                <TableCell data-testid="row-supplier">{slot.supplier?.name ?? '—'}</TableCell>
                 <TableCell className="tabular-nums" data-testid="row-count">
                   {t('adminParticipation.taken', {
                     taken: slot.signedUpCount,

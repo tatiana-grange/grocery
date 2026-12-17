@@ -12,6 +12,7 @@ import { eurToCents } from '../catalog/catalog.util'
 import { Supplier } from '../catalog/entities/supplier.entity'
 import { InventoryService } from '../inventory/inventory.service'
 import { OrderLine } from '../orders/entities/order-line.entity'
+import { SlotOrderMailService } from '../participation/slot-order-mail.service'
 import type { SupplierOrderSentMode } from './contracts/supplier-order.contract'
 import type { RecordReceptionInput } from './contracts/reception.contract'
 import type {
@@ -48,6 +49,7 @@ export class PurchasingService {
     private readonly inventory: InventoryService,
     private readonly orderMail: SupplierOrderMailService,
     private readonly notices: SupplierOrderNoticeService,
+    private readonly slotMails: SlotOrderMailService,
   ) {}
 
   /**
@@ -160,8 +162,9 @@ export class PurchasingService {
    */
   async send(id: string, version: number): Promise<SupplierOrder> {
     const failure: { supplierName: string | null } = { supplierName: null }
+    let sent: SupplierOrder
     try {
-      return await this.em.transactional(async (em) => {
+      sent = await this.em.transactional(async (em) => {
         const order = await em.findOne(
           SupplierOrder,
           { id },
@@ -178,7 +181,7 @@ export class PurchasingService {
           if (error instanceof OrderMailError) failure.supplierName = order.supplier.name
           throw error
         }
-        this.markSent(order, 'manual', result.sentTo)
+        this.markSent(order, { mode: 'manual', sentTo: result.sentTo, sentAt: new Date() })
         await em.flush()
         return order
       })
@@ -199,14 +202,24 @@ export class PurchasingService {
       }
       throw error
     }
+    // The send has committed. The members' mails never reject and never change the answer.
+    await this.slotMails.notifyOrderSent(sent.id)
+    return sent
   }
 
-  /** The one place an order becomes `sent`: the status, the moment, how and to whom. */
-  markSent(order: SupplierOrder, mode: SupplierOrderSentMode, sentTo: string | null): void {
+  /**
+   * The one place an order becomes `sent`: the status, the moment, how and to whom. The moment is
+   * an input: the manual send passes the clock, the automatic run passes its own instant, so
+   * which slots the order belongs to is read on the same calendar as the run.
+   */
+  markSent(
+    order: SupplierOrder,
+    input: { mode: SupplierOrderSentMode; sentTo: string | null; sentAt: Date },
+  ): void {
     order.status = 'sent'
-    order.sentAt = new Date()
-    order.sentMode = mode
-    order.sentTo = sentTo ?? undefined
+    order.sentAt = input.sentAt
+    order.sentMode = input.mode
+    order.sentTo = input.sentTo ?? undefined
   }
 
   /**

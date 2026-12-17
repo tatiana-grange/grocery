@@ -16,5 +16,7 @@ export function getParticipationRefusalMessage(error: unknown, t: TFunction): st
     too_late_to_leave: t('participation.refusal.too_late_to_leave'),
     slot_has_signups: t('participation.refusal.slot_has_signups'),
     places_below_signups: t('participation.refusal.places_below_signups'),
+    supplier_archived: t('participation.refusal.supplier_archived'),
+    supplier_locked: t('participation.refusal.supplier_locked'),
   })
 }

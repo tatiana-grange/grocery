@@ -2,6 +2,7 @@ import { MikroOrmModule } from '@mikro-orm/nestjs'
 import { Module } from '@nestjs/common'
 import { EmailModule } from '../email/email.module'
 import { InventoryModule } from '../inventory/inventory.module'
+import { ParticipationModule } from '../participation/participation.module'
 import {
   AdminPurchasingController,
   AdminSupplierPurchasingController,
@@ -28,6 +29,7 @@ import { SupplierOrderNoticeService } from './supplier-order-notice.service'
     MikroOrmModule.forFeature([SupplierOrder, SupplierOrderLine, Reception, ReceptionLine]),
     InventoryModule,
     EmailModule,
+    ParticipationModule,
   ],
   controllers: [AdminSupplierPurchasingController, AdminPurchasingController],
   providers: [

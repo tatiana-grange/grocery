@@ -8,6 +8,8 @@ import {
   renderNegativeBalanceMemberEmail,
   renderMissedDistributionEmail,
   renderPasswordResetEmail,
+  renderPickupOrderMemberEmail,
+  renderPickupOrderUnreachedAdminEmail,
   renderSupplierOrderAutoSentEmail,
   renderSupplierOrderEmail,
   renderSupplierOrderSendFailedEmail,
@@ -100,6 +102,18 @@ export const EMAIL_CATALOGUE: EmailCatalogueEntry[] = [
     render: () => renderSupplierOrderSendFailedEmail(emailSamples.supplierOrderSendFailed),
     carriesLogo: true,
     links: [emailSamples.supplierOrderSendFailed.orderUrl],
+  },
+  {
+    name: 'pickup-order-member',
+    render: () => renderPickupOrderMemberEmail(emailSamples.pickupOrderMember),
+    carriesLogo: true,
+    links: [],
+  },
+  {
+    name: 'pickup-order-unreached-admin',
+    render: () => renderPickupOrderUnreachedAdminEmail(emailSamples.pickupOrderUnreachedAdmin),
+    carriesLogo: true,
+    links: [emailSamples.pickupOrderUnreachedAdmin.orderUrl],
   },
   {
     name: 'missed-distribution',

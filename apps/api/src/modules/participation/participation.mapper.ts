@@ -13,6 +13,8 @@ import type { SlotSignup } from './entities/slot-signup.entity'
 import type { Slot } from './entities/slot.entity'
 import { canMemberLeave, getLeaveDeadline, toRemovalFacts } from './participation.util'
 
+type MemberSlotBase = Omit<MemberSlot, 'isSignedUp'>
+
 interface PageOf<T> {
   total: number
   pagination: SlotPagination
@@ -22,8 +24,19 @@ interface PageOf<T> {
 /** Turns slot entities into the contracts the controllers return. */
 @Injectable()
 export class ParticipationMapper {
-  /** The sign-ups must be loaded: the counts are read from them. */
+  /** The sign-ups and the supplier must be loaded: the counts and the name are read from them. */
   toAdminSlot(slot: Slot): AdminSlot {
+    const { supplier } = slot
+    return {
+      ...this.toSlotBase(slot),
+      supplier: supplier
+        ? { id: supplier.id, name: supplier.name, isArchived: Boolean(supplier.archivedAt) }
+        : null,
+    }
+  }
+
+  /** What the admins and the members both see of a slot. The supplier is the admins' only. */
+  private toSlotBase(slot: Slot): MemberSlotBase {
     // Sign-ups not loaded: report none rather than throw, as purchasing.mapper does for its collections.
     const signedUpCount = slot.signups.isInitialized() ? slot.signups.getItems().length : 0
     const { isCancelled } = toRemovalFacts(slot)
@@ -80,8 +93,11 @@ export class ParticipationMapper {
     }
   }
 
-  /** The members behind the sign-ups must be loaded too, with their user. */
-  toAdminSlotDetail(slot: Slot): AdminSlotDetail {
+  /**
+   * The members behind the sign-ups must be loaded too, with their user. The lock is worked out
+   * by the service, which reads the orders.
+   */
+  toAdminSlotDetail(slot: Slot, isSupplierLocked: boolean): AdminSlotDetail {
     const signups = [...(slot.signups.isInitialized() ? slot.signups.getItems() : [])]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((signup) => ({
@@ -90,13 +106,13 @@ export class ParticipationMapper {
         membershipNumber: signup.member.membershipNumber,
         signedUpAt: signup.createdAt,
       }))
-    return { ...this.toAdminSlot(slot), signups }
+    return { ...this.toAdminSlot(slot), isSupplierLocked, signups }
   }
 
   /** The sign-ups must be loaded: the counts and `isSignedUp` are read from them. */
   toMemberSlot(slot: Slot, memberId: string): MemberSlot {
     return {
-      ...this.toAdminSlot(slot),
+      ...this.toSlotBase(slot),
       isSignedUp: slot.signups.isInitialized()
         ? slot.signups.getItems().some((signup) => signup.member.id === memberId)
         : false,

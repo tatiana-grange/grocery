@@ -13,6 +13,7 @@ import { AuthGuard } from '../auth/auth.guard'
 import type { Member } from '../members/entities/member.entity'
 import { MembersService } from '../members/members.service'
 import {
+  type AdminSlotDetail,
   adminSlotDetailSchema,
   adminSlotListSchema,
   adminSlotSchema,
@@ -53,9 +54,15 @@ export class AdminSlotsController {
     return this.mapper.toAdminSlotList({ items, total, pagination })
   }
 
+  /** The slot page: the slot, its sign-ups and whether its supplier is locked. */
+  private async readSlotDetail(slotId: string): Promise<AdminSlotDetail> {
+    const { slot, isSupplierLocked } = await this.participation.getSlotDetailForAdmin(slotId)
+    return this.mapper.toAdminSlotDetail(slot, isSupplierLocked)
+  }
+
   @TypedRoute.Get(':slotId', adminSlotDetailSchema)
   async detail(@TypedParam('slotId', idParamSchema) slotId: string) {
-    return this.mapper.toAdminSlotDetail(await this.participation.getSlotForAdmin(slotId))
+    return this.readSlotDetail(slotId)
   }
 
   @TypedRoute.Post('', adminSlotSchema)
@@ -93,7 +100,7 @@ export class AdminSlotsController {
     @TypedBody(signUpMemberSchema) body: SignUpMemberInput,
   ) {
     await this.participation.signUp({ slotId, memberId: body.memberId, actor: 'admin' })
-    return this.mapper.toAdminSlotDetail(await this.participation.getSlotForAdmin(slotId))
+    return this.readSlotDetail(slotId)
   }
 
   /** Removes any member's sign-up at any time before the slot ends. */
@@ -103,7 +110,7 @@ export class AdminSlotsController {
     @TypedParam('memberId', idParamSchema) memberId: string,
   ) {
     await this.participation.removeSignup({ slotId, memberId, actor: 'admin' })
-    return this.mapper.toAdminSlotDetail(await this.participation.getSlotForAdmin(slotId))
+    return this.readSlotDetail(slotId)
   }
 }
 

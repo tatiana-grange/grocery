@@ -22,6 +22,19 @@ export function isPreOrderable(orderingMode: ProductOrderingMode): boolean {
   return orderingMode !== 'in_store'
 }
 
+/**
+ * A line's quantity and its unit in French, as the e-mails write them: kilograms for a product
+ * sold by weight, "pièce" for one and "pièces" for more otherwise.
+ */
+export function describeQuantityInFrench(
+  saleMode: ProductSaleMode,
+  quantity: number | string,
+): { quantity: number; unit: string } {
+  const amount = Number(quantity)
+  const unit = saleMode === 'weight' ? 'kg' : amount > 1 ? 'pièces' : 'pièce'
+  return { quantity: amount, unit }
+}
+
 export function pricingUnitFor(saleMode: ProductSaleMode): ProductPricingUnit {
   return saleMode === 'weight' ? 'kg' : 'piece'
 }

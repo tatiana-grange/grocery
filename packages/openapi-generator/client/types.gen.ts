@@ -37,6 +37,7 @@ export type CreateSupplier = {
     contactName?: string | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
+    address?: string | null;
     notes?: string | null;
     deliveryMode?: 'delivery' | 'pickup' | null;
     referentId?: string | null;
@@ -63,6 +64,7 @@ export type UpdateSupplier = {
     contactName?: string | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
+    address?: string | null;
     notes?: string | null;
     deliveryMode?: 'delivery' | 'pickup' | null;
     referentId?: string | null;
@@ -439,6 +441,28 @@ export type CheckoutInput = {
 };
 
 /**
+ * SlotInput
+ *
+ * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. A supplier left out or null means no supplier. Cancelling is a separate route.
+ */
+export type SlotInput = {
+    roleLabel: string;
+    startsAt: string;
+    endsAt: string;
+    places: number;
+    supplierId?: string | null;
+};
+
+/**
+ * SignUpMemberInput
+ *
+ * The member an admin signs up on a slot.
+ */
+export type SignUpMemberInput = {
+    memberId: string;
+};
+
+/**
  * SendSupplierOrder
  *
  * Mark a draft supplier order as sent (send the loaded version)
@@ -467,27 +491,6 @@ export type RecordReception = {
         receivedQuantity: number;
         unitCostEur: number;
     }>;
-};
-
-/**
- * SlotInput
- *
- * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. Cancelling is a separate route.
- */
-export type SlotInput = {
-    roleLabel: string;
-    startsAt: string;
-    endsAt: string;
-    places: number;
-};
-
-/**
- * SignUpMemberInput
- *
- * The member an admin signs up on a slot.
- */
-export type SignUpMemberInput = {
-    memberId: string;
 };
 
 /**
@@ -769,6 +772,7 @@ export type CatalogSupplier = {
     contactName?: string | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
+    address?: string | null;
     notes?: string | null;
     deliveryMode?: 'delivery' | 'pickup' | null;
     referent?: {
@@ -1980,6 +1984,142 @@ export const CartLineInvalidReasonCode = { PRODUCT_ARCHIVED: 'product_archived',
 export type CartLineInvalidReasonCode = typeof CartLineInvalidReasonCode[keyof typeof CartLineInvalidReasonCode];
 
 /**
+ * AdminSlotList
+ *
+ * A paginated page of slots, earliest start first
+ */
+export type AdminSlotList = {
+    data: Array<AdminSlot>;
+    meta: {
+        offset: number;
+        pageSize: number;
+        itemCount: number;
+        hasMore: boolean;
+    };
+};
+
+/**
+ * AdminSlot
+ *
+ * A participation slot as the back office sees it, with its counts.
+ */
+export type AdminSlot = {
+    id: string;
+    roleLabel: string;
+    startsAt: string;
+    endsAt: string;
+    places: number;
+    signedUpCount: number;
+    freePlaces: number;
+    isCancelled: boolean;
+    cancelledAt?: string | null;
+    supplier: {
+        id: string;
+        name: string;
+        isArchived: boolean;
+    } | null;
+};
+
+/**
+ * AdminSlotDetail
+ *
+ * A slot with the members signed up on it, oldest sign-up first.
+ */
+export type AdminSlotDetail = {
+    id: string;
+    roleLabel: string;
+    startsAt: string;
+    endsAt: string;
+    places: number;
+    signedUpCount: number;
+    freePlaces: number;
+    isCancelled: boolean;
+    cancelledAt?: string | null;
+    supplier: {
+        id: string;
+        name: string;
+        isArchived: boolean;
+    } | null;
+    isSupplierLocked: boolean;
+    signups: Array<SlotSignup>;
+};
+
+/**
+ * SlotSignup
+ *
+ * One member signed up on a slot.
+ */
+export type SlotSignup = {
+    memberId: string;
+    memberName: string;
+    membershipNumber: string;
+    signedUpAt: string;
+};
+
+/**
+ * MemberSlotList
+ *
+ * A paginated page of coming slots, earliest start first
+ */
+export type MemberSlotList = {
+    data: Array<MemberSlot>;
+    meta: {
+        offset: number;
+        pageSize: number;
+        itemCount: number;
+        hasMore: boolean;
+    };
+};
+
+/**
+ * MemberSlot
+ *
+ * A participation slot as a member sees it, with whether they are on it.
+ */
+export type MemberSlot = {
+    id: string;
+    roleLabel: string;
+    startsAt: string;
+    endsAt: string;
+    places: number;
+    signedUpCount: number;
+    freePlaces: number;
+    isCancelled: boolean;
+    cancelledAt?: string | null;
+    isSignedUp: boolean;
+};
+
+/**
+ * MySignupList
+ *
+ * A paginated page of the caller’s coming sign-ups, earliest start first
+ */
+export type MySignupList = {
+    data: Array<MySignup>;
+    meta: {
+        offset: number;
+        pageSize: number;
+        itemCount: number;
+        hasMore: boolean;
+    };
+};
+
+/**
+ * MySignup
+ *
+ * One of the caller’s own sign-ups.
+ */
+export type MySignup = {
+    slotId: string;
+    roleLabel: string;
+    startsAt: string;
+    endsAt: string;
+    isCancelled: boolean;
+    canLeave: boolean;
+    leaveDeadline: string;
+};
+
+/**
  * AggregateResult
  *
  * The draft supplier order aggregation just created, plus every pending pre-order line left out because its product can no longer be ordered from this supplier (FR-003).
@@ -2155,131 +2295,6 @@ export type SupplierOrder = {
 export type SupplierOrderExport = {
     filename: string;
     content: string;
-};
-
-/**
- * AdminSlotList
- *
- * A paginated page of slots, earliest start first
- */
-export type AdminSlotList = {
-    data: Array<AdminSlot>;
-    meta: {
-        offset: number;
-        pageSize: number;
-        itemCount: number;
-        hasMore: boolean;
-    };
-};
-
-/**
- * AdminSlot
- *
- * A participation slot as the back office sees it, with its counts.
- */
-export type AdminSlot = {
-    id: string;
-    roleLabel: string;
-    startsAt: string;
-    endsAt: string;
-    places: number;
-    signedUpCount: number;
-    freePlaces: number;
-    isCancelled: boolean;
-    cancelledAt?: string | null;
-};
-
-/**
- * AdminSlotDetail
- *
- * A slot with the members signed up on it, oldest sign-up first.
- */
-export type AdminSlotDetail = {
-    id: string;
-    roleLabel: string;
-    startsAt: string;
-    endsAt: string;
-    places: number;
-    signedUpCount: number;
-    freePlaces: number;
-    isCancelled: boolean;
-    cancelledAt?: string | null;
-    signups: Array<SlotSignup>;
-};
-
-/**
- * SlotSignup
- *
- * One member signed up on a slot.
- */
-export type SlotSignup = {
-    memberId: string;
-    memberName: string;
-    membershipNumber: string;
-    signedUpAt: string;
-};
-
-/**
- * MemberSlotList
- *
- * A paginated page of coming slots, earliest start first
- */
-export type MemberSlotList = {
-    data: Array<MemberSlot>;
-    meta: {
-        offset: number;
-        pageSize: number;
-        itemCount: number;
-        hasMore: boolean;
-    };
-};
-
-/**
- * MemberSlot
- *
- * A participation slot as a member sees it, with whether they are on it.
- */
-export type MemberSlot = {
-    id: string;
-    roleLabel: string;
-    startsAt: string;
-    endsAt: string;
-    places: number;
-    signedUpCount: number;
-    freePlaces: number;
-    isCancelled: boolean;
-    cancelledAt?: string | null;
-    isSignedUp: boolean;
-};
-
-/**
- * MySignupList
- *
- * A paginated page of the caller’s coming sign-ups, earliest start first
- */
-export type MySignupList = {
-    data: Array<MySignup>;
-    meta: {
-        offset: number;
-        pageSize: number;
-        itemCount: number;
-        hasMore: boolean;
-    };
-};
-
-/**
- * MySignup
- *
- * One of the caller’s own sign-ups.
- */
-export type MySignup = {
-    slotId: string;
-    roleLabel: string;
-    startsAt: string;
-    endsAt: string;
-    isCancelled: boolean;
-    canLeave: boolean;
-    leaveDeadline: string;
 };
 
 /**
@@ -3376,6 +3391,7 @@ export type AdminSuppliersControllerCreateData = {
         contactName?: string | null;
         contactEmail?: string | null;
         contactPhone?: string | null;
+        address?: string | null;
         notes?: string | null;
         deliveryMode?: 'delivery' | 'pickup' | null;
         referentId?: string | null;
@@ -3444,6 +3460,7 @@ export type AdminSuppliersControllerUpdateData = {
         contactName?: string | null;
         contactEmail?: string | null;
         contactPhone?: string | null;
+        address?: string | null;
         notes?: string | null;
         deliveryMode?: 'delivery' | 'pickup' | null;
         referentId?: string | null;
@@ -4612,6 +4629,319 @@ export type AdminPurchasingControllerRecordReceptionResponses = {
 
 export type AdminPurchasingControllerRecordReceptionResponse = AdminPurchasingControllerRecordReceptionResponses[keyof AdminPurchasingControllerRecordReceptionResponses];
 
+export type AdminSlotsControllerListData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * IncludePast
+         *
+         * When true, slots that have already ended are listed too. Default false.
+         */
+        includePast?: unknown;
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/admin/slots';
+};
+
+export type AdminSlotsControllerListResponses = {
+    /**
+     * A paginated page of slots, earliest start first
+     */
+    200: AdminSlotList;
+};
+
+export type AdminSlotsControllerListResponse = AdminSlotsControllerListResponses[keyof AdminSlotsControllerListResponses];
+
+export type AdminSlotsControllerCreateData = {
+    /**
+     * SlotInput
+     *
+     * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. A supplier left out or null means no supplier. Cancelling is a separate route.
+     */
+    body: {
+        roleLabel: string;
+        startsAt: string;
+        endsAt: string;
+        places: number;
+        supplierId?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/slots';
+};
+
+export type AdminSlotsControllerCreateResponses = {
+    /**
+     * A participation slot as the back office sees it, with its counts.
+     */
+    200: AdminSlot;
+};
+
+export type AdminSlotsControllerCreateResponse = AdminSlotsControllerCreateResponses[keyof AdminSlotsControllerCreateResponses];
+
+export type AdminSlotsControllerRemoveData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}';
+};
+
+export type AdminSlotsControllerRemoveResponses = {
+    204: void;
+};
+
+export type AdminSlotsControllerRemoveResponse = AdminSlotsControllerRemoveResponses[keyof AdminSlotsControllerRemoveResponses];
+
+export type AdminSlotsControllerDetailData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}';
+};
+
+export type AdminSlotsControllerDetailResponses = {
+    /**
+     * A slot with the members signed up on it, oldest sign-up first.
+     */
+    200: AdminSlotDetail;
+};
+
+export type AdminSlotsControllerDetailResponse = AdminSlotsControllerDetailResponses[keyof AdminSlotsControllerDetailResponses];
+
+export type AdminSlotsControllerUpdateData = {
+    /**
+     * SlotInput
+     *
+     * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. A supplier left out or null means no supplier. Cancelling is a separate route.
+     */
+    body: {
+        roleLabel: string;
+        startsAt: string;
+        endsAt: string;
+        places: number;
+        supplierId?: string | null;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}';
+};
+
+export type AdminSlotsControllerUpdateResponses = {
+    /**
+     * A participation slot as the back office sees it, with its counts.
+     */
+    200: AdminSlot;
+};
+
+export type AdminSlotsControllerUpdateResponse = AdminSlotsControllerUpdateResponses[keyof AdminSlotsControllerUpdateResponses];
+
+export type AdminSlotsControllerCancelData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}/cancel';
+};
+
+export type AdminSlotsControllerCancelResponses = {
+    /**
+     * A participation slot as the back office sees it, with its counts.
+     */
+    200: AdminSlot;
+};
+
+export type AdminSlotsControllerCancelResponse = AdminSlotsControllerCancelResponses[keyof AdminSlotsControllerCancelResponses];
+
+export type AdminSlotsControllerSignUpMemberData = {
+    /**
+     * SignUpMemberInput
+     *
+     * The member an admin signs up on a slot.
+     */
+    body: {
+        memberId: string;
+    };
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}/signups';
+};
+
+export type AdminSlotsControllerSignUpMemberResponses = {
+    /**
+     * A slot with the members signed up on it, oldest sign-up first.
+     */
+    200: AdminSlotDetail;
+};
+
+export type AdminSlotsControllerSignUpMemberResponse = AdminSlotsControllerSignUpMemberResponses[keyof AdminSlotsControllerSignUpMemberResponses];
+
+export type AdminSlotsControllerRemoveMemberData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        memberId: string;
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/admin/slots/{slotId}/signups/{memberId}';
+};
+
+export type AdminSlotsControllerRemoveMemberResponses = {
+    /**
+     * A slot with the members signed up on it, oldest sign-up first.
+     */
+    200: AdminSlotDetail;
+};
+
+export type AdminSlotsControllerRemoveMemberResponse = AdminSlotsControllerRemoveMemberResponses[keyof AdminSlotsControllerRemoveMemberResponses];
+
+export type MemberSlotsControllerListComingData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/me/slots';
+};
+
+export type MemberSlotsControllerListComingResponses = {
+    /**
+     * A paginated page of coming slots, earliest start first
+     */
+    200: MemberSlotList;
+};
+
+export type MemberSlotsControllerListComingResponse = MemberSlotsControllerListComingResponses[keyof MemberSlotsControllerListComingResponses];
+
+export type MemberSlotsControllerLeaveData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/me/slots/{slotId}/signup';
+};
+
+export type MemberSlotsControllerLeaveResponses = {
+    /**
+     * A participation slot as a member sees it, with whether they are on it.
+     */
+    200: MemberSlot;
+};
+
+export type MemberSlotsControllerLeaveResponse = MemberSlotsControllerLeaveResponses[keyof MemberSlotsControllerLeaveResponses];
+
+export type MemberSlotsControllerSignUpData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         *
+         * The UUID of the resource
+         */
+        slotId: string;
+    };
+    query?: never;
+    url: '/api/me/slots/{slotId}/signup';
+};
+
+export type MemberSlotsControllerSignUpResponses = {
+    /**
+     * A participation slot as a member sees it, with whether they are on it.
+     */
+    200: MemberSlot;
+};
+
+export type MemberSlotsControllerSignUpResponse = MemberSlotsControllerSignUpResponses[keyof MemberSlotsControllerSignUpResponses];
+
+export type MemberSlotsControllerListMineData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Starting position of the query
+         */
+        offset: number;
+        /**
+         * Number of items to return
+         */
+        pageSize: number;
+    };
+    url: '/api/me/signups';
+};
+
+export type MemberSlotsControllerListMineResponses = {
+    /**
+     * A paginated page of the caller’s coming sign-ups, earliest start first
+     */
+    200: MySignupList;
+};
+
+export type MemberSlotsControllerListMineResponse = MemberSlotsControllerListMineResponses[keyof MemberSlotsControllerListMineResponses];
+
 export type MemberTopupControllerGetOptionsData = {
     body?: never;
     path?: never;
@@ -4956,317 +5286,6 @@ export type DistributionControllerReverseHandoverResponses = {
 };
 
 export type DistributionControllerReverseHandoverResponse = DistributionControllerReverseHandoverResponses[keyof DistributionControllerReverseHandoverResponses];
-
-export type AdminSlotsControllerListData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * IncludePast
-         *
-         * When true, slots that have already ended are listed too. Default false.
-         */
-        includePast?: unknown;
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/admin/slots';
-};
-
-export type AdminSlotsControllerListResponses = {
-    /**
-     * A paginated page of slots, earliest start first
-     */
-    200: AdminSlotList;
-};
-
-export type AdminSlotsControllerListResponse = AdminSlotsControllerListResponses[keyof AdminSlotsControllerListResponses];
-
-export type AdminSlotsControllerCreateData = {
-    /**
-     * SlotInput
-     *
-     * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. Cancelling is a separate route.
-     */
-    body: {
-        roleLabel: string;
-        startsAt: string;
-        endsAt: string;
-        places: number;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/admin/slots';
-};
-
-export type AdminSlotsControllerCreateResponses = {
-    /**
-     * A participation slot as the back office sees it, with its counts.
-     */
-    200: AdminSlot;
-};
-
-export type AdminSlotsControllerCreateResponse = AdminSlotsControllerCreateResponses[keyof AdminSlotsControllerCreateResponses];
-
-export type AdminSlotsControllerRemoveData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}';
-};
-
-export type AdminSlotsControllerRemoveResponses = {
-    204: void;
-};
-
-export type AdminSlotsControllerRemoveResponse = AdminSlotsControllerRemoveResponses[keyof AdminSlotsControllerRemoveResponses];
-
-export type AdminSlotsControllerDetailData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}';
-};
-
-export type AdminSlotsControllerDetailResponses = {
-    /**
-     * A slot with the members signed up on it, oldest sign-up first.
-     */
-    200: AdminSlotDetail;
-};
-
-export type AdminSlotsControllerDetailResponse = AdminSlotsControllerDetailResponses[keyof AdminSlotsControllerDetailResponses];
-
-export type AdminSlotsControllerUpdateData = {
-    /**
-     * SlotInput
-     *
-     * A slot to create or to replace. The role label is 1 to 120 characters, places are 1 to 200, and the end must be after the start. Cancelling is a separate route.
-     */
-    body: {
-        roleLabel: string;
-        startsAt: string;
-        endsAt: string;
-        places: number;
-    };
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}';
-};
-
-export type AdminSlotsControllerUpdateResponses = {
-    /**
-     * A participation slot as the back office sees it, with its counts.
-     */
-    200: AdminSlot;
-};
-
-export type AdminSlotsControllerUpdateResponse = AdminSlotsControllerUpdateResponses[keyof AdminSlotsControllerUpdateResponses];
-
-export type AdminSlotsControllerCancelData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}/cancel';
-};
-
-export type AdminSlotsControllerCancelResponses = {
-    /**
-     * A participation slot as the back office sees it, with its counts.
-     */
-    200: AdminSlot;
-};
-
-export type AdminSlotsControllerCancelResponse = AdminSlotsControllerCancelResponses[keyof AdminSlotsControllerCancelResponses];
-
-export type AdminSlotsControllerSignUpMemberData = {
-    /**
-     * SignUpMemberInput
-     *
-     * The member an admin signs up on a slot.
-     */
-    body: {
-        memberId: string;
-    };
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}/signups';
-};
-
-export type AdminSlotsControllerSignUpMemberResponses = {
-    /**
-     * A slot with the members signed up on it, oldest sign-up first.
-     */
-    200: AdminSlotDetail;
-};
-
-export type AdminSlotsControllerSignUpMemberResponse = AdminSlotsControllerSignUpMemberResponses[keyof AdminSlotsControllerSignUpMemberResponses];
-
-export type AdminSlotsControllerRemoveMemberData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        memberId: string;
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/admin/slots/{slotId}/signups/{memberId}';
-};
-
-export type AdminSlotsControllerRemoveMemberResponses = {
-    /**
-     * A slot with the members signed up on it, oldest sign-up first.
-     */
-    200: AdminSlotDetail;
-};
-
-export type AdminSlotsControllerRemoveMemberResponse = AdminSlotsControllerRemoveMemberResponses[keyof AdminSlotsControllerRemoveMemberResponses];
-
-export type MemberSlotsControllerListComingData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/me/slots';
-};
-
-export type MemberSlotsControllerListComingResponses = {
-    /**
-     * A paginated page of coming slots, earliest start first
-     */
-    200: MemberSlotList;
-};
-
-export type MemberSlotsControllerListComingResponse = MemberSlotsControllerListComingResponses[keyof MemberSlotsControllerListComingResponses];
-
-export type MemberSlotsControllerLeaveData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/me/slots/{slotId}/signup';
-};
-
-export type MemberSlotsControllerLeaveResponses = {
-    /**
-     * A participation slot as a member sees it, with whether they are on it.
-     */
-    200: MemberSlot;
-};
-
-export type MemberSlotsControllerLeaveResponse = MemberSlotsControllerLeaveResponses[keyof MemberSlotsControllerLeaveResponses];
-
-export type MemberSlotsControllerSignUpData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         *
-         * The UUID of the resource
-         */
-        slotId: string;
-    };
-    query?: never;
-    url: '/api/me/slots/{slotId}/signup';
-};
-
-export type MemberSlotsControllerSignUpResponses = {
-    /**
-     * A participation slot as a member sees it, with whether they are on it.
-     */
-    200: MemberSlot;
-};
-
-export type MemberSlotsControllerSignUpResponse = MemberSlotsControllerSignUpResponses[keyof MemberSlotsControllerSignUpResponses];
-
-export type MemberSlotsControllerListMineData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * Starting position of the query
-         */
-        offset: number;
-        /**
-         * Number of items to return
-         */
-        pageSize: number;
-    };
-    url: '/api/me/signups';
-};
-
-export type MemberSlotsControllerListMineResponses = {
-    /**
-     * A paginated page of the caller’s coming sign-ups, earliest start first
-     */
-    200: MySignupList;
-};
-
-export type MemberSlotsControllerListMineResponse = MemberSlotsControllerListMineResponses[keyof MemberSlotsControllerListMineResponses];
 
 export type AdminExpensesControllerListData = {
     body?: never;

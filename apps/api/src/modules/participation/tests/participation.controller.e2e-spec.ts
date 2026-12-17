@@ -1,15 +1,22 @@
 /** The clock is real, so slot dates are built relative to now. */
 import type { EntityManager } from '@mikro-orm/core'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initializeTestApp } from '../../../test/helpers/test-app.helper'
 import {
   createRequest,
   createSessionFromUser,
   type TestRequest,
 } from '../../../test/helpers/test-auth.helper'
+import { createProductData, createSupplierData } from '../../catalog/catalog.factory'
+import type { Supplier } from '../../catalog/entities/supplier.entity'
+import { EmailService } from '../../email/email.service'
+import { Reception } from '../../purchasing/entities/reception.entity'
+import { SupplierOrderLine } from '../../purchasing/entities/supplier-order-line.entity'
+import { SupplierOrder } from '../../purchasing/entities/supplier-order.entity'
 import { Member } from '../../members/entities/member.entity'
 import { createUserData } from '../../auth/auth.factory'
 import { createMemberData } from '../../members/members.factory'
+import { PHONE_EMAIL_DOMAIN } from '../../members/members.util'
 import { SlotSignup } from '../entities/slot-signup.entity'
 import { Slot } from '../entities/slot.entity'
 import { ParticipationModule } from '../participation.module'
@@ -24,11 +31,16 @@ describe('participation slots (e2e)', () => {
   let member: ReturnType<typeof createSessionFromUser>
   /** The member row behind the `member` session. */
   let memberRow: Member
+  let sendEmail: ReturnType<typeof vi.fn>
 
   beforeEach(async (context) => {
+    sendEmail = vi.fn().mockResolvedValue(undefined)
     const { orm, app } = await initializeTestApp(
       { orm: context.orm },
-      { imports: [ParticipationModule] },
+      {
+        imports: [ParticipationModule],
+        providers: [{ provide: EmailService, useValue: { sendEmail } }],
+      },
     )
     context.app = app
     em = orm.em.fork()
@@ -905,6 +917,524 @@ describe('participation slots (e2e)', () => {
       it('refuses a caller with no session with 401', async () => {
         expect((await request.get('/me/signups')).status).toBe(401)
       })
+    })
+  })
+
+  describe('the supplier of a slot', () => {
+    /** The body of a slot starting in ten days, with the supplier given or not. */
+    const bodyWith = (supplierId?: string | null) =>
+      slotBody(10, supplierId === undefined ? {} : { supplierId })
+
+    it('attach-supplier: an admin creates a slot with a supplier, and the list and the slot page show its name', async () => {
+      const supplier = await createSupplierData(em, { name: 'Lay’picerie Gros' })
+
+      const created = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(bodyWith(supplier.id))
+      const list = await request.withSession(admin).get('/admin/slots')
+      const detail = await request.withSession(admin).get(`/admin/slots/${created.body.id}`)
+
+      const expectedSupplier = { id: supplier.id, name: 'Lay’picerie Gros', isArchived: false }
+      expect(created.status).toBe(201)
+      expect(created.body.supplier).toEqual(expectedSupplier)
+      expect(list.body.data[0].supplier).toEqual(expectedSupplier)
+      expect(detail.body.supplier).toEqual(expectedSupplier)
+    })
+
+    it('creates a slot with no supplier when the field is left out or null', async () => {
+      const left = await request.withSession(admin).post('/admin/slots').send(bodyWith())
+      const nulled = await request.withSession(admin).post('/admin/slots').send(bodyWith(null))
+
+      expect(left.status).toBe(201)
+      expect(left.body.supplier).toBeNull()
+      expect(nulled.status).toBe(201)
+      expect(nulled.body.supplier).toBeNull()
+    })
+
+    it('changes the supplier, clears it with null, and clears it by leaving the field out', async () => {
+      const first = await createSupplierData(em, { name: 'Premier' })
+      const second = await createSupplierData(em, { name: 'Second' })
+      const created = await request.withSession(admin).post('/admin/slots').send(bodyWith(first.id))
+      const put = (body: Record<string, unknown>) =>
+        request.withSession(admin).put(`/admin/slots/${created.body.id}`).send(body)
+
+      const changed = await put(bodyWith(second.id))
+      const cleared = await put(bodyWith(null))
+      const reattached = await put(bodyWith(first.id))
+      const leftOut = await put(bodyWith())
+
+      expect(changed.body.supplier).toMatchObject({ id: second.id, name: 'Second' })
+      expect(cleared.status).toBe(200)
+      expect(cleared.body.supplier).toBeNull()
+      expect(reattached.body.supplier).toMatchObject({ id: first.id })
+      expect(leftOut.status).toBe(200)
+      expect(leftOut.body.supplier).toBeNull()
+    })
+
+    it('answers 404 to an unknown supplier, on create and on edit', async () => {
+      const unknown = '3f2c9a52-6f0e-4a63-9d2b-1d7a2f0c5e11'
+      const slot = await insertSlot(new Date(Date.now() + 5 * DAY), new Date(Date.now() + 6 * DAY))
+
+      const create = await request.withSession(admin).post('/admin/slots').send(bodyWith(unknown))
+      const edit = await request
+        .withSession(admin)
+        .put(`/admin/slots/${slot.id}`)
+        .send(bodyWith(unknown))
+
+      expect(create.status).toBe(404)
+      expect(edit.status).toBe(404)
+    })
+
+    it('archived-supplier-refused: refuses an archived supplier on create and on edit', async () => {
+      const archived = await createSupplierData(em, { archivedAt: new Date() })
+      const slot = await insertSlot(new Date(Date.now() + 5 * DAY), new Date(Date.now() + 6 * DAY))
+
+      const create = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(bodyWith(archived.id))
+      const edit = await request
+        .withSession(admin)
+        .put(`/admin/slots/${slot.id}`)
+        .send(bodyWith(archived.id))
+
+      expect(create.status).toBe(409)
+      expect(create.body.code).toBe('supplier_archived')
+      expect(edit.status).toBe(409)
+      expect(edit.body.code).toBe('supplier_archived')
+    })
+
+    it('still edits a slot whose supplier was archived since, and shows it as archived', async () => {
+      const supplier = await createSupplierData(em, { name: 'Bientôt archivé' })
+      const created = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(bodyWith(supplier.id))
+      supplier.archivedAt = new Date()
+      await em.flush()
+
+      const edited = await request
+        .withSession(admin)
+        .put(`/admin/slots/${created.body.id}`)
+        .send(slotBody(10, { supplierId: supplier.id, roleLabel: 'Renamed', places: 4 }))
+
+      expect(edited.status).toBe(200)
+      expect(edited.body).toMatchObject({ roleLabel: 'Renamed', places: 4 })
+      expect(edited.body.supplier).toEqual({
+        id: supplier.id,
+        name: 'Bientôt archivé',
+        isArchived: true,
+      })
+    })
+
+    it('cancelling a slot still shows its supplier', async () => {
+      const supplier = await createSupplierData(em, { name: 'Annulé' })
+      const created = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(bodyWith(supplier.id))
+
+      const cancelled = await request
+        .withSession(admin)
+        .post(`/admin/slots/${created.body.id}/cancel`)
+
+      expect(cancelled.status).toBe(200)
+      expect(cancelled.body.supplier).toMatchObject({ id: supplier.id })
+    })
+
+    it('guard: the member routes carry no supplier', async () => {
+      const supplier = await createSupplierData(em, { name: 'Secret' })
+      const created = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(bodyWith(supplier.id))
+
+      const list = await request.withSession(member).get('/me/slots')
+      const signUp = await request.withSession(member).post(`/me/slots/${created.body.id}/signup`)
+
+      expect(list.body.data).toHaveLength(1)
+      expect(list.body.data[0]).not.toHaveProperty('supplier')
+      expect(signUp.status).toBe(201)
+      expect(signUp.body).not.toHaveProperty('supplier')
+      expect(JSON.stringify(signUp.body)).not.toContain('Secret')
+    })
+  })
+
+  describe('the order of a slot: late sign-ups, late attach and the lock', () => {
+    const memberMails = () =>
+      sendEmail.mock.calls
+        .map(([options]) => options)
+        .filter((options) => String(options.subject).startsWith('Commande à récupérer'))
+
+    async function makeNamedMember(name: string) {
+      const address = `${name.toLowerCase()}@membres.example`
+      const data = await createMemberData(em, {
+        user: { name, email: address },
+        status: 'active',
+      })
+      return { member: data.member, session: createSessionFromUser(data.user), address }
+    }
+
+    /** An order of the supplier that left an hour ago, with one line, in the given state. */
+    async function insertSentOrder(
+      supplier: Supplier,
+      overrides: {
+        status?: 'sent' | 'received' | 'closed'
+        closedAt?: Date
+        partial?: boolean
+      } = {},
+    ) {
+      const { product } = await createProductData(em, {
+        name: 'Carrots',
+        supplier,
+        orderingMode: 'pre_order',
+      })
+      const order = new SupplierOrder()
+      order.supplier = supplier
+      order.status = overrides.status ?? 'sent'
+      order.sentAt = new Date(Date.now() - HOUR)
+      order.sentMode = 'manual'
+      if (overrides.closedAt) order.closedAt = overrides.closedAt
+      const line = new SupplierOrderLine()
+      line.supplierOrder = order
+      line.product = product
+      line.quantity = '2'
+      em.persist([order, line])
+      if (overrides.partial) {
+        const reception = new Reception()
+        reception.supplierOrder = order
+        em.persist(reception)
+      }
+      await em.flush()
+      return order
+    }
+
+    /** A slot made through the admin route, five days ahead, with the supplier when given. */
+    async function createSlotVia(supplier?: Supplier) {
+      const created = await request
+        .withSession(admin)
+        .post('/admin/slots')
+        .send(slotBody(5, supplier ? { supplierId: supplier.id } : {}))
+      expect(created.status).toBe(201)
+      return created.body.id as string
+    }
+
+    /** Signs the member up and checks it worked, so no test goes on with an empty slot. */
+    const signUpAs = async (session: ReturnType<typeof createSessionFromUser>, slotId: string) => {
+      const res = await request.withSession(session).post(`/me/slots/${slotId}/signup`)
+      expect(res.status).toBe(201)
+      return res
+    }
+    /** A full replacement that keeps the slot's own times, so only the given fields change. */
+    const edit = async (slotId: string, supplier: Supplier | null, overrides = {}) => {
+      const slot = await em.fork().findOneOrFail(Slot, { id: slotId })
+      return request
+        .withSession(admin)
+        .put(`/admin/slots/${slotId}`)
+        .send({
+          roleLabel: slot.roleLabel,
+          startsAt: slot.startsAt.toISOString(),
+          endsAt: slot.endsAt.toISOString(),
+          places: slot.places,
+          supplierId: supplier?.id ?? null,
+          ...overrides,
+        })
+    }
+
+    const adminAlerts = () =>
+      sendEmail.mock.calls
+        .map(([options]) => options)
+        .filter((options) => String(options.subject).startsWith('Commande non transmise'))
+
+    async function makePhoneOnlyMember(name: string) {
+      const data = await createMemberData(em, {
+        user: { name, email: `${name.toLowerCase()}@${PHONE_EMAIL_DOMAIN}` },
+        status: 'active',
+      })
+      return { member: data.member, session: createSessionFromUser(data.user) }
+    }
+
+    it('late-sign-up: a member who signs up after the send gets the order', async () => {
+      const supplier = await createSupplierData(em, { name: 'Lay’picerie Gros' })
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+
+      const res = await signUpAs(noah.session, slotId)
+
+      expect(res.status).toBe(201)
+      const actualMails = memberMails()
+      expect(actualMails).toHaveLength(1)
+      expect(actualMails[0].to).toBe(noah.address)
+      expect(actualMails[0].subject).toBe('Commande à récupérer : Lay’picerie Gros')
+      expect(actualMails[0].content).toContain('Carrots')
+      expect(actualMails[0]).not.toHaveProperty('cc')
+    })
+
+    it('late-sign-up through the admin route: the member signed up by an admin gets the order', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+
+      const res = await request
+        .withSession(admin)
+        .post(`/admin/slots/${slotId}/signups`)
+        .send({ memberId: noah.member.id })
+
+      expect(res.status).toBe(201)
+      expect(memberMails().map((mail) => mail.to)).toEqual([noah.address])
+    })
+
+    it('admins-alerted at a sign-up: a late member with no address is named in one alert', async () => {
+      const supplier = await createSupplierData(em, { name: 'Lay’picerie Gros' })
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      const noah = await makePhoneOnlyMember('Noah')
+
+      const res = await signUpAs(noah.session, slotId)
+
+      expect(res.status).toBe(201)
+      expect(memberMails()).toEqual([])
+      const [alert, ...others] = adminAlerts()
+      expect(others).toEqual([])
+      expect(alert.subject).toBe('Commande non transmise : Lay’picerie Gros')
+      expect(alert.content).toContain("Noah : pas d'adresse e-mail")
+    })
+
+    it('admins-alerted at an attach: one alert for the order, naming every member not reached', async () => {
+      const supplier = await createSupplierData(em)
+      const order = await insertSentOrder(supplier)
+      const slotId = await createSlotVia()
+      const noah = await makePhoneOnlyMember('Noah')
+      const olga = await makePhoneOnlyMember('Olga')
+      await signUpAs(noah.session, slotId)
+      await signUpAs(olga.session, slotId)
+
+      const res = await edit(slotId, supplier)
+
+      expect(res.status).toBe(200)
+      const [alert, ...others] = adminAlerts()
+      expect(others).toEqual([])
+      expect(alert.content).toContain('Noah')
+      expect(alert.content).toContain('Olga')
+      expect(alert.content).toContain(`/admin/purchasing/supplier-orders/${order.id}`)
+    })
+
+    it('sends no alert when every member was reached', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      expect(memberMails()).toHaveLength(1)
+      expect(adminAlerts()).toEqual([])
+    })
+
+    it('sends nothing once the order is received or closed', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier, { status: 'received', closedAt: new Date(Date.now() - 1000) })
+      await insertSentOrder(supplier, { status: 'closed', closedAt: new Date(Date.now() - 1000) })
+      const slotId = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+
+      const res = await signUpAs(noah.session, slotId)
+
+      expect(res.status).toBe(201)
+      expect(memberMails()).toEqual([])
+    })
+
+    it('still sends while the order is sent after a partial reception', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier, { partial: true })
+      const slotId = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+
+      await signUpAs(noah.session, slotId)
+
+      expect(memberMails().map((mail) => mail.to)).toEqual([noah.address])
+    })
+
+    it('late-attach: the members already on a slot get the order when a supplier is attached', async () => {
+      const supplier = await createSupplierData(em, { name: 'Rattaché' })
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia()
+      const noah = await makeNamedMember('Noah')
+      const mia = await makeNamedMember('Mia')
+      await signUpAs(noah.session, slotId)
+      await signUpAs(mia.session, slotId)
+      expect(memberMails()).toEqual([])
+
+      const res = await edit(slotId, supplier)
+
+      expect(res.status).toBe(200)
+      expect(
+        memberMails()
+          .map((mail) => mail.to)
+          .sort(),
+      ).toEqual([mia.address, noah.address])
+    })
+
+    it('late-attach sends nothing when the supplier has no order for the slot', async () => {
+      const supplier = await createSupplierData(em)
+      const slotId = await createSlotVia()
+      const noah = await makeNamedMember('Noah')
+      await signUpAs(noah.session, slotId)
+
+      const res = await edit(slotId, supplier)
+
+      expect(res.status).toBe(200)
+      expect(memberMails()).toEqual([])
+    })
+
+    it('unrelated-edit-silent (guard): changing the label or removing the supplier sends no mail', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier)
+      const withSignups = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+      await signUpAs(noah.session, withSignups)
+      sendEmail.mockClear()
+      const empty = await createSlotVia(supplier)
+
+      const relabelled = await edit(withSignups, supplier, { roleLabel: 'Renamed' })
+      const removed = await edit(empty, null)
+
+      expect(relabelled.status).toBe(200)
+      expect(removed.status).toBe(200)
+      expect(memberMails()).toEqual([])
+    })
+
+    it('supplier-locked: refuses to change or remove the supplier once the order went to the members', async () => {
+      const first = await createSupplierData(em, { name: 'Premier' })
+      const second = await createSupplierData(em, { name: 'Second' })
+      await insertSentOrder(first)
+      const slotId = await createSlotVia(first)
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      const changed = await edit(slotId, second)
+      const removed = await edit(slotId, null)
+      const detail = await request.withSession(admin).get(`/admin/slots/${slotId}`)
+
+      expect(changed.status).toBe(409)
+      expect(changed.body.code).toBe('supplier_locked')
+      expect(removed.status).toBe(409)
+      expect(removed.body.code).toBe('supplier_locked')
+      expect(detail.body.supplier).toMatchObject({ id: first.id })
+    })
+
+    it('keeps the label and the places editable while the supplier is locked', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      const res = await edit(slotId, supplier, { roleLabel: 'Renamed', places: 4 })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({ roleLabel: 'Renamed', places: 4 })
+      expect(res.body.supplier).toMatchObject({ id: supplier.id })
+    })
+
+    it('answers supplier_locked before supplier_archived when both apply', async () => {
+      const supplier = await createSupplierData(em)
+      const archived = await createSupplierData(em, { archivedAt: new Date() })
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      const res = await edit(slotId, archived)
+
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('supplier_locked')
+    })
+
+    it('frees the supplier when nobody is signed up any more', async () => {
+      const first = await createSupplierData(em)
+      const second = await createSupplierData(em)
+      await insertSentOrder(first)
+      const slotId = await createSlotVia(first)
+      const noah = await makeNamedMember('Noah')
+      await signUpAs(noah.session, slotId)
+      expect((await edit(slotId, second)).status).toBe(409)
+      const removed = await request
+        .withSession(admin)
+        .del(`/admin/slots/${slotId}/signups/${noah.member.id}`)
+      expect(removed.status).toBe(200)
+
+      const res = await edit(slotId, second)
+
+      expect(res.status).toBe(200)
+      expect(res.body.supplier).toMatchObject({ id: second.id })
+    })
+
+    it('stays locked after the order was received once the members had it', async () => {
+      const first = await createSupplierData(em)
+      const second = await createSupplierData(em)
+      await insertSentOrder(first, {
+        status: 'received',
+        closedAt: new Date(Date.now() + HOUR),
+      })
+      const slotId = await createSlotVia(first)
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      const res = await edit(slotId, second)
+
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('supplier_locked')
+    })
+
+    it('does not lock the supplier for an order closed before the oldest sign-up', async () => {
+      const first = await createSupplierData(em)
+      const second = await createSupplierData(em)
+      await insertSentOrder(first, { status: 'closed', closedAt: new Date(Date.now() - 1000) })
+      const slotId = await createSlotVia(first)
+      await signUpAs((await makeNamedMember('Noah')).session, slotId)
+
+      const detail = await request.withSession(admin).get(`/admin/slots/${slotId}`)
+      const res = await edit(slotId, second)
+
+      expect(detail.body.isSupplierLocked).toBe(false)
+      expect(res.status).toBe(200)
+    })
+
+    it('shows isSupplierLocked on the slot page', async () => {
+      const supplier = await createSupplierData(em)
+      const noSupplier = await createSlotVia()
+      const unlocked = await createSlotVia(supplier)
+      await insertSentOrder(supplier)
+      const locked = await createSlotVia(supplier)
+      await signUpAs((await makeNamedMember('Noah')).session, locked)
+      const read = async (slotId: string) =>
+        (await request.withSession(admin).get(`/admin/slots/${slotId}`)).body.isSupplierLocked
+
+      expect(await read(noSupplier)).toBe(false)
+      expect(await read(unlocked)).toBe(false)
+      expect(await read(locked)).toBe(true)
+    })
+
+    it('a failed mail leaves the sign-up and the edit saved, with a success answer', async () => {
+      const supplier = await createSupplierData(em)
+      await insertSentOrder(supplier)
+      const slotId = await createSlotVia(supplier)
+      const noah = await makeNamedMember('Noah')
+      const unattached = await createSlotVia()
+      const mia = await makeNamedMember('Mia')
+      await signUpAs(mia.session, unattached)
+      sendEmail.mockRejectedValue(new Error('Failed to send email: refused'))
+
+      const signUp = await signUpAs(noah.session, slotId)
+      const attached = await edit(unattached, supplier)
+
+      expect(signUp.status).toBe(201)
+      expect(attached.status).toBe(200)
+      const detail = await request.withSession(admin).get(`/admin/slots/${slotId}`)
+      expect(detail.body.signups).toHaveLength(1)
+      const slot = await em
+        .fork()
+        .findOneOrFail(Slot, { id: unattached }, { populate: ['supplier'] })
+      expect(slot.supplier?.id).toBe(supplier.id)
     })
   })
 })

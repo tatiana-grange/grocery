@@ -24,6 +24,10 @@ import NegativeBalanceMember, {
   type NegativeBalanceMemberEmailData,
 } from './templates/negative-balance-member'
 import PasswordReset, { type PasswordResetEmailData } from './templates/password-reset'
+import PickupOrderMember, { type PickupOrderMemberEmailData } from './templates/pickup-order-member'
+import PickupOrderUnreachedAdmin, {
+  type PickupOrderUnreachedAdminEmailData,
+} from './templates/pickup-order-unreached-admin'
 import SupplierOrder, { type SupplierOrderEmailData } from './templates/supplier-order'
 import SupplierOrderAutoSent, {
   type SupplierOrderAutoSentEmailData,
@@ -169,5 +173,25 @@ export function renderMissedDistributionEmail(
   return renderEmail({
     subject: `Distribution sans commande envoyée : ${data.supplierName}`,
     element: createElement(MissedDistribution, { brand: buildBrand(), ...data }),
+  })
+}
+
+/** The order to a member signed up on a slot where it is collected. No price, no attachment. */
+export function renderPickupOrderMemberEmail(
+  data: PickupOrderMemberEmailData,
+): Promise<RenderedEmail> {
+  return renderEmail({
+    subject: `Commande à récupérer : ${data.supplierName}`,
+    element: createElement(PickupOrderMember, { brand: buildBrand(), ...data }),
+  })
+}
+
+/** The mail to each admin when members of a pickup slot did not get the order. */
+export function renderPickupOrderUnreachedAdminEmail(
+  data: PickupOrderUnreachedAdminEmailData,
+): Promise<RenderedEmail> {
+  return renderEmail({
+    subject: `Commande non transmise : ${data.supplierName}`,
+    element: createElement(PickupOrderUnreachedAdmin, { brand: buildBrand(), ...data }),
   })
 }

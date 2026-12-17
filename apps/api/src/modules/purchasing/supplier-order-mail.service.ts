@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { describeError } from '../../common/error.util'
 import { formatParisDayInFrench } from '../../common/paris-time.util'
+import { describeQuantityInFrench } from '../catalog/catalog.util'
 import { renderSupplierOrderEmail } from '../email/email-templates'
 import { EmailService } from '../email/email.service'
 import { realAddress } from '../members/admin-addresses'
@@ -49,11 +50,10 @@ export class SupplierOrderMailService {
     const mail = await renderSupplierOrderEmail({
       supplierName: order.supplier.name,
       orderDay: formatParisDayInFrench(order.createdAt),
-      lines: order.lines.getItems().map((line) => {
-        const quantity = Number(line.quantity)
-        const unit = line.product.saleMode === 'weight' ? 'kg' : quantity > 1 ? 'pièces' : 'pièce'
-        return { productName: line.product.name, quantity, unit }
-      }),
+      lines: order.lines.getItems().map((line) => ({
+        productName: line.product.name,
+        ...describeQuantityInFrench(line.product.saleMode, line.quantity),
+      })),
     })
 
     const referent = order.supplier.referent

@@ -19,6 +19,9 @@ import {
 import { EmailService } from '../../email/email.service'
 import { CatalogModule } from '../../catalog/catalog.module'
 import { InventoryModule } from '../../inventory/inventory.module'
+import { parisInstantAt, toParisDay } from '../../../common/paris-time.util'
+import { SlotSignup } from '../../participation/entities/slot-signup.entity'
+import { Slot } from '../../participation/entities/slot.entity'
 import { createMemberData } from '../../members/members.factory'
 import { Member } from '../../members/entities/member.entity'
 import { OrderLine } from '../../orders/entities/order-line.entity'
@@ -416,6 +419,166 @@ describe('purchasingController (e2e)', () => {
       expect(detail.body.sentAt ?? null).toBeNull()
       expect(alerts()).toHaveLength(1)
       expect(alerts()[0].to).toBe(adminEmail)
+    })
+  })
+
+  describe('send e-mails the members who collect the order', () => {
+    const SUPPLIER_ADDRESS = 'commandes@fournisseur.example'
+    const DAY = 24 * 60 * 60 * 1000
+    const memberMails = () =>
+      sendEmail.mock.calls
+        .map(([options]) => options)
+        .filter((options) => String(options.subject).startsWith('Commande à récupérer'))
+
+    async function makeNamedMember(name: string) {
+      const address = `${name.toLowerCase()}@membres.example`
+      const { member } = await createMemberData(em, {
+        user: { name, email: address },
+        status: 'active',
+      })
+      return { member, address }
+    }
+
+    /** A slot of the supplier three Paris days ahead, with the given members signed up. */
+    async function placePickupSlot(supplier: Supplier, members: Member[]) {
+      const day = toParisDay(new Date(Date.now() + 3 * DAY))
+      const slot = new Slot()
+      slot.roleLabel = 'Retrait de la commande'
+      slot.startsAt = parisInstantAt(day, 10)
+      slot.endsAt = parisInstantAt(day, 12)
+      slot.places = 10
+      slot.supplier = supplier
+      em.persist(slot)
+      for (const member of members) {
+        const signup = new SlotSignup()
+        signup.slot = slot
+        signup.member = member
+        em.persist(signup)
+      }
+      await em.flush()
+      return slot
+    }
+
+    async function giveSupplierAddress(supplierId: string) {
+      const supplier = await em.findOneOrFail(Supplier, { id: supplierId })
+      supplier.contactEmail = SUPPLIER_ADDRESS
+      await em.flush()
+    }
+
+    const send = (order: { id: string; version: number }) =>
+      request
+        .withSession(admin)
+        .post(`/admin/purchasing/supplier-orders/${order.id}/send`)
+        .send({ version: order.version })
+
+    it('manual-and-automatic: each member gets their own mail, with their address alone in to and no copy', async () => {
+      const { supplier, order } = await aggregateDraft()
+      await giveSupplierAddress(supplier.id)
+      const alice = await makeNamedMember('Alice')
+      const bruno = await makeNamedMember('Bruno')
+      await placePickupSlot(supplier, [alice.member, bruno.member])
+
+      const res = await send(order)
+
+      expect(res.status).toBe(200)
+      const actualMails = memberMails()
+      expect(actualMails.map((mail) => mail.to).sort()).toEqual([alice.address, bruno.address])
+      for (const mail of actualMails) {
+        expect(mail).not.toHaveProperty('cc')
+        expect(mail.content).toContain('Carrots')
+        expect(mail.content).toContain('Apples')
+        expect(mail.content).not.toContain('@membres.example')
+        expect(mail.attachments ?? []).toEqual([])
+      }
+      expect(actualMails.find((mail) => mail.to === alice.address)?.content).toContain('Alice')
+    })
+
+    it('sent-without-supplier-address: an order marked sent by hand still goes to the members', async () => {
+      const { supplier, order } = await aggregateDraft()
+      const alice = await makeNamedMember('Alice')
+      await placePickupSlot(supplier, [alice.member])
+
+      const res = await send(order)
+
+      expect(res.status).toBe(200)
+      expect(res.body.sentTo ?? null).toBeNull()
+      expect(memberMails().map((mail) => mail.to)).toEqual([alice.address])
+    })
+
+    it('sends nothing to the members when no slot of the supplier is coming', async () => {
+      const { supplier, order } = await aggregateDraft()
+      await giveSupplierAddress(supplier.id)
+
+      const res = await send(order)
+
+      expect(res.status).toBe(200)
+      expect(memberMails()).toEqual([])
+    })
+
+    it('failure-isolated: one member refused among three, the order stays sent and the others have their mail', async () => {
+      const { supplier, order } = await aggregateDraft()
+      await giveSupplierAddress(supplier.id)
+      const alice = await makeNamedMember('Alice')
+      const bruno = await makeNamedMember('Bruno')
+      const carla = await makeNamedMember('Carla')
+      await placePickupSlot(supplier, [alice.member, bruno.member, carla.member])
+      sendEmail.mockImplementation(async (options: { to: string }) => {
+        if (options.to === bruno.address) throw new Error('Failed to send email: refused')
+      })
+
+      const res = await send(order)
+
+      expect(res.status).toBe(200)
+      expect(res.body.status).toBe('sent')
+      expect(
+        memberMails()
+          .map((mail) => mail.to)
+          .sort(),
+      ).toEqual([alice.address, bruno.address, carla.address])
+      const detail = await request
+        .withSession(admin)
+        .get(`/admin/purchasing/supplier-orders/${order.id}`)
+      expect(detail.body.status).toBe('sent')
+    })
+
+    it('admins-alerted: a manual send gives the admins one alert naming the member not reached', async () => {
+      const { supplier, order } = await aggregateDraft()
+      await giveSupplierAddress(supplier.id)
+      const alice = await makeNamedMember('Alice')
+      const bruno = await makeNamedMember('Bruno')
+      await placePickupSlot(supplier, [alice.member, bruno.member])
+      sendEmail.mockImplementation(async (options: { to: string }) => {
+        if (options.to === bruno.address) throw new Error('Failed to send email: refused')
+      })
+
+      const res = await send(order)
+
+      expect(res.status).toBe(200)
+      const alerts = sendEmail.mock.calls
+        .map(([options]) => options)
+        .filter((options) => String(options.subject).startsWith('Commande non transmise'))
+      expect(new Set(alerts.map((alert) => alert.to)).size).toBe(alerts.length)
+      expect(alerts.length).toBeGreaterThan(0)
+      for (const alert of alerts) {
+        expect(alert.content).toContain("Bruno : le serveur d'e-mail a refusé le message")
+        expect(alert.content).not.toContain('Alice')
+        expect(alert.content).toContain(`/admin/purchasing/supplier-orders/${order.id}`)
+      }
+    })
+
+    it('a send that fails at the supplier e-mails no member', async () => {
+      const { supplier, order } = await aggregateDraft()
+      await giveSupplierAddress(supplier.id)
+      const alice = await makeNamedMember('Alice')
+      await placePickupSlot(supplier, [alice.member])
+      sendEmail.mockImplementation(async (options: { to: string }) => {
+        if (options.to === SUPPLIER_ADDRESS) throw new Error('Failed to send email: refused')
+      })
+
+      const res = await send(order)
+
+      expect(res.status).toBe(502)
+      expect(memberMails()).toEqual([])
     })
   })
 

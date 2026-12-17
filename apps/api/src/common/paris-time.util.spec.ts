@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parisInstantAt, parisYear } from './paris-time.util'
+import { formatParisRangeInFrench, parisInstantAt, parisYear } from './paris-time.util'
 
 describe('parisInstantAt', () => {
   it('reads a winter hour as one hour before UTC', () => {
@@ -29,5 +29,45 @@ describe('parisYear', () => {
     expect(parisYear(new Date('2026-12-31T22:59:59Z'))).toBe(2026)
     expect(parisYear(new Date('2026-12-31T23:00:00Z'))).toBe(2027)
     expect(parisYear(new Date('2027-01-01T00:30:00Z'))).toBe(2027)
+  })
+})
+
+describe('formatParisRangeInFrench', () => {
+  it('writes the day and the times of a winter slot in Paris time', () => {
+    const actualText = formatParisRangeInFrench(
+      new Date('2026-12-18T08:00:00Z'),
+      new Date('2026-12-18T11:00:00Z'),
+    )
+
+    expect(actualText).toBe('vendredi 18 décembre 2026, de 09:00 à 12:00')
+  })
+
+  it('writes a summer slot two hours ahead of UTC', () => {
+    const actualText = formatParisRangeInFrench(
+      new Date('2026-07-17T07:00:00Z'),
+      new Date('2026-07-17T10:30:00Z'),
+    )
+
+    expect(actualText).toBe('vendredi 17 juillet 2026, de 09:00 à 12:30')
+  })
+
+  it('gives both days when the slot crosses midnight', () => {
+    const actualText = formatParisRangeInFrench(
+      new Date('2026-12-18T21:00:00Z'),
+      new Date('2026-12-19T01:00:00Z'),
+    )
+
+    expect(actualText).toBe(
+      'du vendredi 18 décembre 2026 à 22:00 au samedi 19 décembre 2026 à 02:00',
+    )
+  })
+
+  it('reads the day in Paris, not in UTC, when the slot starts after 23:00 UTC', () => {
+    const actualText = formatParisRangeInFrench(
+      new Date('2026-12-17T23:30:00Z'),
+      new Date('2026-12-18T02:00:00Z'),
+    )
+
+    expect(actualText).toBe('vendredi 18 décembre 2026, de 00:30 à 03:00')
   })
 })

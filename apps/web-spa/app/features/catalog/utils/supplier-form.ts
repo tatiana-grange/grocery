@@ -3,7 +3,11 @@ import type {
   SupplierOrderSchedule,
 } from '@grocery/openapi-generator/client/types.gen'
 import type { TFunction } from 'i18next'
-import { zCatalogSupplier, zSupplierOrderSchedule } from '@grocery/openapi-generator/client/zod.gen'
+import {
+  zCatalogSupplier,
+  zCreateSupplier,
+  zSupplierOrderSchedule,
+} from '@grocery/openapi-generator/client/zod.gen'
 import { z } from 'zod'
 
 export const SUPPLIER_TYPES = zCatalogSupplier.shape.type.options
@@ -14,7 +18,18 @@ export interface SupplierFormValues {
   name: string
   type: (typeof SUPPLIER_TYPES)[number]
   contactEmail: string
+  contactName: string
+  contactPhone: string
+  address: string
 }
+
+function readAddressMaxLength(): number {
+  const maxLength = zCreateSupplier.shape.address.unwrap().options[0].maxLength
+  if (maxLength == null) throw new Error('The API supplier contract has no bound for address')
+  return maxLength
+}
+
+export const SUPPLIER_ADDRESS_MAX_LENGTH = readAddressMaxLength()
 
 export function createSupplierFormSchema(
   t: TFunction,
@@ -29,6 +44,15 @@ export function createSupplierFormSchema(
         (value) => value === '' || z.string().email().safeParse(value).success,
         t('catalog.suppliers.errors.contactEmail'),
       ),
+    contactName: z.string().trim(),
+    contactPhone: z.string().trim(),
+    address: z
+      .string()
+      .trim()
+      .max(
+        SUPPLIER_ADDRESS_MAX_LENGTH,
+        t('catalog.suppliers.errors.address', { max: SUPPLIER_ADDRESS_MAX_LENGTH }),
+      ),
   })
 }
 
@@ -37,6 +61,9 @@ export function supplierFormDefaults(supplier?: Supplier): SupplierFormValues {
     name: supplier?.name ?? '',
     type: supplier?.type ?? 'producer',
     contactEmail: supplier?.contactEmail ?? '',
+    contactName: supplier?.contactName ?? '',
+    contactPhone: supplier?.contactPhone ?? '',
+    address: supplier?.address ?? '',
   }
 }
 

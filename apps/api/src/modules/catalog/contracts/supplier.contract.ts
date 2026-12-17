@@ -5,6 +5,9 @@ import {
 } from '@lonestone/nzoth/server'
 import { z } from 'zod'
 
+/** The address is one line of text, as the order mail shows it. */
+export const SUPPLIER_ADDRESS_MAX_LENGTH = 300
+
 export const SUPPLIER_TYPES = ['producer', 'wholesaler'] as const
 export const supplierTypeSchema = z.enum(SUPPLIER_TYPES).meta({
   title: 'SupplierType',
@@ -42,11 +45,16 @@ export const monthWeekSchema = z.enum(MONTH_WEEKS).meta({
 export type MonthWeek = z.infer<typeof monthWeekSchema>
 
 /** ISO weekday: 1 Monday … 7 Sunday. */
-const isoWeekdaySchema = z.number().int().min(1).max(7).meta({
-  title: 'IsoWeekday',
-  description: 'ISO weekday: 1 Monday … 7 Sunday',
-  examples: [5],
-})
+const isoWeekdaySchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(7)
+  .meta({
+    title: 'IsoWeekday',
+    description: 'ISO weekday: 1 Monday … 7 Sunday',
+    examples: [5],
+  })
 
 /** An enabled schedule must say everything the rule needs; a disabled one may be partial. */
 function requireCompleteWhenEnabled(
@@ -140,6 +148,7 @@ export const supplierSchema = z
     contactName: z.string().nullish(),
     contactEmail: z.string().email().nullish(),
     contactPhone: z.string().nullish(),
+    address: z.string().nullish(),
     notes: z.string().nullish(),
     deliveryMode: supplierDeliveryModeSchema.nullish(),
     referent: supplierReferentRefSchema.nullish(),
@@ -168,6 +177,7 @@ export const createSupplierSchema = z
     contactName: z.string().nullish(),
     contactEmail: z.string().email().nullish(),
     contactPhone: z.string().nullish(),
+    address: z.string().max(SUPPLIER_ADDRESS_MAX_LENGTH).nullish(),
     notes: z.string().nullish(),
     deliveryMode: supplierDeliveryModeSchema.nullish(),
     referentId: z.string().uuid().nullish(),

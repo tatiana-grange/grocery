@@ -57,6 +57,9 @@ const PRODUCT_SEARCH_PATHS = [
   'supplier.name',
 ] as const
 const SHOP_PRODUCT_SEARCH_PATHS = ['name', 'barcode', 'description', 'category.name'] as const
+/** Supplier fields an update clears with `null` and keeps when they are left out. */
+const CLEARABLE_CONTACT_FIELDS = ['contactName', 'contactEmail', 'contactPhone', 'address'] as const
+
 const SUPPLIER_SEARCH_PATHS = ['name', 'contactName', 'contactEmail'] as const
 
 interface ListOptions {
@@ -136,17 +139,13 @@ export class CatalogService {
   async updateSupplier(id: string, input: UpdateSupplierInput): Promise<Supplier> {
     const supplier = await this.getSupplier(id)
     this.assertVersion(supplier.version, input.version)
-    const {
-      version: _version,
-      referentId,
-      producerCategoryIds,
-      orderSchedule,
-      contactEmail,
-      ...rest
-    } = input
+    const { version: _version, referentId, producerCategoryIds, orderSchedule, ...rest } = input
     wrap(supplier).assign(this.stripNullish(rest))
-    // `null` clears the address; leaving the field out keeps it.
-    if (contactEmail !== undefined) supplier.contactEmail = contactEmail ?? undefined
+    // `stripNullish` dropped the nulls: here `null` clears a contact field, a missing one is kept.
+    for (const field of CLEARABLE_CONTACT_FIELDS) {
+      const value = input[field]
+      if (value !== undefined) supplier[field] = value ?? undefined
+    }
     if (orderSchedule) this.applyOrderSchedule(supplier, orderSchedule, new Date())
     if (referentId !== undefined) {
       supplier.referent = referentId ? this.em.getReference(Referent, referentId) : undefined

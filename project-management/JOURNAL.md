@@ -3,6 +3,30 @@
 Project history, newest first. Written by hand, one dated entry per
 task — never generated.
 
+## 2026-12-17
+
+- Supplier order e-mailed to the members who collect it (GRO-5): built, reviewed and closed on
+  `feat/pickup-slot-order-mail`.
+  - **What changed.** An admin can attach a participation slot to a supplier. When the order leaves,
+    by hand or automatically, each member on the slot gets it by e-mail: products, quantities, and
+    the supplier's contact name, phone and address. A member who signs up later gets it at the
+    sign-up; so do the members of a slot attached later. The supplier form has three new fields. Once
+    the order has gone to the members, the supplier of the slot is locked. The admins get one alert
+    when members were not reached.
+  - **How it works.** The order goes to the next Paris day that has a live slot of the supplier, at
+    the distribution day at the latest when the rhythm is on. The link is computed, never stored
+    (`slot-order.util.ts`). Participation owns the rule and the mails and reads purchasing's
+    `SupplierOrder`; purchasing imports participation. One migration, two nullable columns. `markSent`
+    now takes the moment of the send, so the automatic run stamps its own instant. Every mail gives
+    up after 10 seconds on a server that does not answer.
+  - **On the way.** Two reviewers found 18 points: 8 fixed, 10 answered. One waits for a ruling: an
+    earlier slot or a rhythm change can undo the lock. A `playwright install` run by the Typist
+    removed two browser builds of other projects from the machine's shared cache.
+  - **Gates.** Lint, typecheck, build and `pnpm test` (1095 API tests) green. The full browser run:
+    257 passed, no rerun.
+  - **Left open.** Three lines of the spec wait for the human's confirmation, the lock ruling, and four
+    retro proposals in the archived spec.
+
 ## 2026-11-30
 
 - Product pickup date (GRO-7): built, reviewed and closed on `feat/product-pickup-date`.

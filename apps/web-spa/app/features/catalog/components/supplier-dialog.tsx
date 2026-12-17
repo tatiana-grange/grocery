@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next'
 import { createSupplier, updateSupplier } from '@/features/catalog/utils/catalog-queries'
 import {
   createSupplierFormSchema,
+  SUPPLIER_ADDRESS_MAX_LENGTH,
   SUPPLIER_TYPES,
   type SupplierFormValues,
   supplierFormDefaults,
@@ -37,7 +38,7 @@ interface SupplierDialogProps {
   onSaved: () => void
 }
 
-/** Creates a supplier, or edits its name, its type and the address its orders are sent to. */
+/** Creates a supplier, or edits its name, type, order e-mail, contact and pickup address. */
 export function SupplierDialog({ supplier, onSaved }: SupplierDialogProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -91,16 +92,21 @@ function SupplierForm({ supplier, onCancel, onSaved }: SupplierFormProps) {
   const mutation = useMutation({
     mutationFn: (values: SupplierFormValues) => {
       const name = values.name.trim()
-      const address = values.contactEmail.trim()
+      // An emptied field is sent as null, which clears it; left out, the API keeps it.
+      const contact = {
+        contactEmail: values.contactEmail.trim() || null,
+        contactName: values.contactName.trim() || null,
+        contactPhone: values.contactPhone.trim() || null,
+        address: values.address.trim() || null,
+      }
       return supplier
         ? updateSupplier(supplier.id, {
             name,
             type: values.type,
-            // An emptied address is sent as null, which clears it; left out, the API keeps it.
-            contactEmail: address || null,
+            ...contact,
             version: supplier.version,
           })
-        : createSupplier({ name, type: values.type, contactEmail: address || undefined })
+        : createSupplier({ name, type: values.type, ...contact })
     },
     onSuccess: () => {
       toast.success(t('catalog.toasts.saved'))
@@ -158,6 +164,50 @@ function SupplierForm({ supplier, onCancel, onSaved }: SupplierFormProps) {
                   type="email"
                   data-testid="supplier-contact-email"
                   placeholder={t('catalog.suppliers.contactEmailPlaceholder')}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="contactName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('catalog.suppliers.contactName')}</FormLabel>
+              <FormControl>
+                <Input data-testid="supplier-contact-name" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="contactPhone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('catalog.suppliers.contactPhone')}</FormLabel>
+              <FormControl>
+                <Input type="tel" data-testid="supplier-contact-phone" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="address"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('catalog.suppliers.address')}</FormLabel>
+              <FormControl>
+                <Input
+                  data-testid="supplier-address"
+                  maxLength={SUPPLIER_ADDRESS_MAX_LENGTH}
+                  placeholder={t('catalog.suppliers.addressPlaceholder')}
                   {...field}
                 />
               </FormControl>

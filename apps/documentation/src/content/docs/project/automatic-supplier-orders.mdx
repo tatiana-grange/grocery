@@ -84,6 +84,59 @@ logs the failure, and the order stays a draft, visible in the list.
 **Tests stay off the clock.** The tests call `runDue` with fixed instants. The API test apps
 never load the scheduler, and the browser suite runs with the job disabled (`E2E=true`).
 
+## The order for the members who collect it
+
+Some participation slots consist of collecting an order from a supplier. An admin can attach a
+slot to a supplier (see [lot 6, participation](/grocery/project/lot-6-participation)). When the
+order leaves, by hand or automatically, each member signed up on the slot gets it by e-mail. This
+came with GRO-5; its spec and work documents are in `project-management/archive/`, under
+`20261217-1438-pickup-slot-order-mail`.
+
+**Which slot.** The order goes to the next day, in Paris time, that has a live slot of this
+supplier starting after the send. Every slot of that day gets it. When the supplier's rhythm is
+on, the slot must take place on the distribution day at the latest: the first distribution whose
+day starts after the send. With no rhythm there is no limit. A cancelled slot never gets an order.
+
+**What the e-mail says.** The supplier, the day and times of the slot, each product with its
+quantity, and the supplier's contact name, phone and address. An empty contact field shows no
+line. There is no price and no CSV. An admin fills the contact fields in the supplier form. An
+order marked sent with no e-mail to the supplier still goes to the members.
+
+**Arriving late.** A member who signs up after the send, alone or through an admin, gets the order
+at once. So do the members already on a slot when an admin attaches the supplier after the send.
+This holds only while the order is still "Envoyée", including after a partial reception.
+
+**Close finished orders.** A supplier with no rhythm has no date limit. Its old orders left
+"Envoyée" are all e-mailed at the next sign-up on one of its slots. The app cannot tell a forgotten
+order from a late one, so close an order once it is finished.
+
+**When an e-mail fails.** The send, the sign-up or the edit stays saved, and the other members get
+theirs. The admins get one alert per order and per event. It names each slot and each member not
+reached, says why (no address, or the mail server refused), and links to the order. There is no
+automatic retry: the admin passes the order on by hand.
+
+**The supplier is then locked.** Once the order has gone to the members of a slot, the supplier of
+that slot can no longer change. An order locks the slot when it is still open, or was finished
+after the oldest sign-up still on the slot. To fix a mistake, the admin cancels the slot and makes
+another.
+
+**Nothing is stored.** The link between an order and a slot is computed each time from the moment
+of the send, the slots and the rhythm. The rule is pure:
+`apps/api/src/modules/participation/slot-order.util.ts`. Known limits:
+
+- A member who signs up at the very moment the order leaves, or the supplier is attached, may get
+  it twice. Never zero times.
+- Cancelling a slot, or adding an earlier one, after the send moves the order to another slot. The
+  members already on that other slot are not e-mailed: the admin tells them.
+- The lock is computed too. It goes away when the last member leaves the slot, when an earlier slot
+  takes the order over, or when a rhythm switched on or changed puts the slot after its limit.
+- A supplier changed at the very moment its order leaves: the members may get the order of the
+  supplier the slot has just left.
+- A supplier attached to a slot that already has members can be locked at once by an order finished
+  since the first of them signed up, though nobody got it.
+- If the mail server is down, the alert fails too. If the database fails while the e-mails are being
+  prepared, no alert leaves either. Only the server log says so.
+
 ## The pickup date in the shop
 
 A member who pre-orders a product sees when they will pick it up. The product card and the

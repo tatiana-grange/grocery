@@ -199,6 +199,17 @@ describe('emailService', () => {
     })
   })
 
+  describe('connection timeouts', () => {
+    it('gives up on a mail server that does not answer after 10 seconds', () => {
+      const { options } = service['transporter'] as unknown as {
+        options: { connectionTimeout?: number; greetingTimeout?: number }
+      }
+
+      expect(options.connectionTimeout).toBe(10_000)
+      expect(options.greetingTimeout).toBe(10_000)
+    })
+  })
+
   describe('verifyConnection', () => {
     it('should return true when connection is verified', async () => {
       const mockVerify = vi.fn().mockResolvedValue(true)

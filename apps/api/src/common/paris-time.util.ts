@@ -91,6 +91,34 @@ export function formatParisDayInFrench(instant: Date): string {
   return FRENCH_PARIS_DAY.format(instant)
 }
 
+const FRENCH_PARIS_WEEKDAY_DAY = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: COOPERATIVE_TIME_ZONE,
+})
+
+const FRENCH_PARIS_TIME = new Intl.DateTimeFormat('fr-FR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: COOPERATIVE_TIME_ZONE,
+})
+
+/**
+ * "vendredi 18 décembre 2026, de 09:00 à 12:00": the day and the times of a slot in Paris time.
+ * A slot that crosses midnight gives both days.
+ */
+export function formatParisRangeInFrench(startsAt: Date, endsAt: Date): string {
+  const startDay = FRENCH_PARIS_WEEKDAY_DAY.format(startsAt)
+  const endDay = FRENCH_PARIS_WEEKDAY_DAY.format(endsAt)
+  const startTime = FRENCH_PARIS_TIME.format(startsAt)
+  const endTime = FRENCH_PARIS_TIME.format(endsAt)
+  if (startDay === endDay) return `${startDay}, de ${startTime} à ${endTime}`
+  return `du ${startDay} à ${startTime} au ${endDay} à ${endTime}`
+}
+
 /** The Paris calendar year of an instant: 2026-12-31T23:30:00Z is 2027. */
 export function parisYear(instant: Date): number {
   return Number(readParisParts(instant).year)

@@ -41,6 +41,10 @@ export class Supplier {
   @Property({ nullable: true })
   contactPhone?: string
 
+  /** Where the order is collected. One line of text. */
+  @Property({ type: 'text', nullable: true })
+  address?: string
+
   @Property({ nullable: true })
   notes?: string
 

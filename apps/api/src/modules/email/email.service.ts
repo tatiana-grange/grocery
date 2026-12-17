@@ -33,11 +33,15 @@ interface SmtpConfig {
   host: string
   port: number
   secure: boolean
+  connectionTimeout: number
+  greetingTimeout: number
   auth?: {
     user: string
     pass: string
   }
 }
+
+const MAIL_SERVER_WAIT_MS = 10_000
 
 @Traceable()
 @Injectable()
@@ -50,6 +54,8 @@ export class EmailService {
       host: config.email.host,
       port: config.email.port,
       secure: config.email.secure,
+      connectionTimeout: MAIL_SERVER_WAIT_MS,
+      greetingTimeout: MAIL_SERVER_WAIT_MS,
     }
 
     // Only add auth if user and password are provided

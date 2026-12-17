@@ -67,6 +67,7 @@ export class CatalogMapper {
       contactName: supplier.contactName ?? null,
       contactEmail: supplier.contactEmail ?? null,
       contactPhone: supplier.contactPhone ?? null,
+      address: supplier.address ?? null,
       notes: supplier.notes ?? null,
       deliveryMode: supplier.deliveryMode ?? null,
       referent: supplier.referent

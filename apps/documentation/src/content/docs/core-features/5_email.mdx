@@ -13,15 +13,20 @@ Every mail is written in French, on one shared layout, with React Email. See "Te
 
 ## Settings
 
-| Variable | Meaning |
-|---|---|
-| `EMAIL_HOST` | SMTP server |
-| `EMAIL_PORT` | SMTP port |
-| `EMAIL_SECURE` | `true` for a TLS connection from the start (port 465) |
-| `EMAIL_USER` | SMTP user name |
-| `EMAIL_PASSWORD` | SMTP password |
-| `EMAIL_FROM` | The sender address. It must belong to the verified domain in production. |
+| Variable           | Meaning                                                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_HOST`       | SMTP server                                                                                                                                                                                                                               |
+| `EMAIL_PORT`       | SMTP port                                                                                                                                                                                                                                 |
+| `EMAIL_SECURE`     | `true` for a TLS connection from the start (port 465)                                                                                                                                                                                     |
+| `EMAIL_USER`       | SMTP user name                                                                                                                                                                                                                            |
+| `EMAIL_PASSWORD`   | SMTP password                                                                                                                                                                                                                             |
+| `EMAIL_FROM`       | The sender address. It must belong to the verified domain in production.                                                                                                                                                                  |
 | `COOPERATIVE_NAME` | The cooperative's name, "Lay'picerie" by default. It is the sender's display name (`"Lay'picerie" <EMAIL_FROM>`) and the title in the header of every mail. Not in `.env.example`: the default covers local, tests and the browser suite. |
+
+The API gives up after 10 seconds when the mail server does not accept the connection or does not
+greet (`connectionTimeout` and `greetingTimeout` in `email.service.ts`). Some mails leave while a
+person waits for the screen, and nodemailer's own defaults are 2 minutes and 30 seconds. The wait
+on a server that stops answering later keeps nodemailer's default, 10 minutes.
 
 ## Templates
 

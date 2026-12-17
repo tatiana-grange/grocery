@@ -1,10 +1,12 @@
 import type { EntityManager, MikroORM } from '@mikro-orm/core'
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest'
 import { cleanupTestOrm, createTestOrm } from '../../../test/helpers/test-db.helper'
+import type { EmailService } from '../../email/email.service'
 import { createMemberData } from '../../members/members.factory'
 import { SlotSignup } from '../entities/slot-signup.entity'
 import { Slot } from '../entities/slot.entity'
 import { ParticipationService } from '../participation.service'
+import { SlotOrderMailService } from '../slot-order-mail.service'
 
 const HOUR = 60 * 60 * 1000
 /** The cooperative's clock, fixed so the rules read the same moment on every run. */
@@ -27,7 +29,12 @@ describe('ParticipationService (database)', () => {
 
   /** A service on its own entity manager, as two requests at once would each have. */
   function serviceOnNewEm() {
-    return new ParticipationService(orm.em.fork(), () => NOW)
+    const forkEm = orm.em.fork()
+    return new ParticipationService(
+      forkEm,
+      new SlotOrderMailService(forkEm, {} as EmailService),
+      () => NOW,
+    )
   }
 
   async function makeMember(name: string) {

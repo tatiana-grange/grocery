@@ -298,6 +298,51 @@ describe('catalogController (e2e)', () => {
     expect(read.body.contactEmail ?? null).toBeNull()
   })
 
+  it('sets the contact name, phone and address, keeps them when left out, and clears them with null', async () => {
+    const created = await request.withSession(admin).post('/admin/suppliers').send({
+      name: 'Lay’picerie Gros',
+      type: 'wholesaler',
+      contactName: 'Camille Durand',
+      contactPhone: '04 72 00 00 00',
+      address: '12 rue des Halles, 69001 Lyon',
+    })
+    expect(created.status).toBe(201)
+    expect(created.body).toMatchObject({
+      contactName: 'Camille Durand',
+      contactPhone: '04 72 00 00 00',
+      address: '12 rue des Halles, 69001 Lyon',
+    })
+
+    const renamed = await request
+      .withSession(admin)
+      .put(`/admin/suppliers/${created.body.id}`)
+      .send({ name: 'Lay’picerie Gros 2', version: created.body.version })
+    expect(renamed.body).toMatchObject({
+      contactName: 'Camille Durand',
+      contactPhone: '04 72 00 00 00',
+      address: '12 rue des Halles, 69001 Lyon',
+    })
+
+    const cleared = await request
+      .withSession(admin)
+      .put(`/admin/suppliers/${created.body.id}`)
+      .send({ contactName: null, contactPhone: null, address: null, version: renamed.body.version })
+    expect(cleared.status).toBe(200)
+    const read = await request.withSession(admin).get(`/admin/suppliers/${created.body.id}`)
+    expect(read.body.contactName ?? null).toBeNull()
+    expect(read.body.contactPhone ?? null).toBeNull()
+    expect(read.body.address ?? null).toBeNull()
+  })
+
+  it('refuses an address longer than 300 characters', async () => {
+    const res = await request
+      .withSession(admin)
+      .post('/admin/suppliers')
+      .send({ name: 'Trop long', type: 'producer', address: 'x'.repeat(301) })
+
+    expect(res.status).toBe(400)
+  })
+
   it('rejects a plain member and unauthenticated callers', async (context) => {
     const em: EntityManager = context.orm.em.fork()
     const { user: plain } = await createMemberData(em, { roles: ['member'], status: 'active' })

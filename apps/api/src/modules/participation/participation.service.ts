@@ -6,6 +6,7 @@ import {
 } from '@mikro-orm/core'
 import { Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { refusal } from '../../common/refusal'
+import { Supplier } from '../catalog/entities/supplier.entity'
 import { Member } from '../members/entities/member.entity'
 import type {
   RemovalRefusal,
@@ -24,6 +25,8 @@ import {
   SLOT_ENDED_MESSAGE,
   toRemovalFacts,
 } from './participation.util'
+import { loadOrdersOfSlot } from './slot-order.queries'
+import { SlotOrderMailService } from './slot-order-mail.service'
 
 /** A page of results and the total they were cut from. */
 export interface Page<T> {
@@ -42,16 +45,22 @@ export type Clock = () => Date
 export class ParticipationService {
   constructor(
     private readonly em: EntityManager,
+    private readonly slotMails: SlotOrderMailService,
     @Optional() private readonly clock: Clock = () => new Date(),
   ) {}
 
-  /** Creates a slot. The contract already checked the label, the places and the order of the times. */
+  /**
+   * Creates a slot. The contract already checked the label, the places and the order of the times.
+   * The supplier, when given, must exist and must not be archived.
+   */
   async createSlot(input: SlotInput): Promise<Slot> {
     const slot = new Slot()
     slot.roleLabel = input.roleLabel
     slot.startsAt = input.startsAt
     slot.endsAt = input.endsAt
     slot.places = input.places
+    if (input.supplierId)
+      slot.supplier = await this.findAttachableSupplier(this.em, input.supplierId)
     this.em.persist(slot)
     await this.em.flush()
     return slot
@@ -67,33 +76,69 @@ export class ParticipationService {
         orderBy: { startsAt: QueryOrder.ASC, id: QueryOrder.ASC },
         limit: request.pageSize,
         offset: request.offset,
-        populate: ['signups'],
+        populate: ['signups', 'supplier'],
       },
     )
     return { items, total }
   }
 
-  /** One slot with its sign-ups, the members and their users loaded. */
+  /** One slot with its sign-ups, the members and their users, and its supplier loaded. */
   async getSlotForAdmin(slotId: string): Promise<Slot> {
     const slot = await this.em.findOne(
       Slot,
       { id: slotId },
-      { populate: ['signups', 'signups.member', 'signups.member.user'] },
+      { populate: ['signups', 'signups.member', 'signups.member.user', 'supplier'] },
     )
     if (!slot) throw new NotFoundException('Slot not found')
     return slot
   }
 
   /**
-   * Replaces a slot's label, places and times. Admin only. The slot row is locked, so an edit
+   * The slot page: the slot with its sign-ups, and whether its supplier is locked. The lock is
+   * computed here, on each read, never stored.
+   */
+  async getSlotDetailForAdmin(slotId: string): Promise<{ slot: Slot; isSupplierLocked: boolean }> {
+    const slot = await this.getSlotForAdmin(slotId)
+    return { slot, isSupplierLocked: await this.isSupplierLocked(this.em, slot.id) }
+  }
+
+  /**
+   * Whether the supplier of the slot can no longer change: an order that belongs to the slot
+   * has gone to the members signed up. False with no supplier or no sign-up. An order locks the
+   * slot when it is still open, or was closed after the oldest sign-up still on the slot; an
+   * order finished before anyone signed up never went to them.
+   *
+   * Computed on each read, never stored, so everything it reads can undo it: the last sign-up
+   * leaves, an earlier slot of the supplier takes the order over, or the supplier's rhythm
+   * changes and its bound now falls before this slot.
+   */
+  private async isSupplierLocked(em: EntityManager, slotId: string): Promise<boolean> {
+    const oldest = await em.findOne(
+      SlotSignup,
+      { slot: slotId },
+      { orderBy: { createdAt: QueryOrder.ASC }, disableIdentityMap: true },
+    )
+    if (!oldest) return false
+    const orders = await loadOrdersOfSlot(em, slotId)
+    return orders.some((order) => !order.closedAt || order.closedAt > oldest.createdAt)
+  }
+
+  /**
+   * Replaces a slot's label, places, times and supplier. Admin only. The slot row is locked, so an edit
    * and a sign-up at the same moment see each other: the places never end below the sign-ups.
    *
    * The label and the places may change at any time before the slot ends. The times may change
    * only while nobody is signed up, so a booked commitment never moves and the no-overlap rule
    * of the members on it never breaks silently. A cancelled slot is never edited.
+   *
+   * The supplier is checked only when it changes: a slot whose supplier was archived since stays
+   * editable. A supplier left out or null removes it, like every other field. Once the order
+   * went to the members of the slot, it cannot change or go (`supplier_locked`); that answer
+   * comes before the checks on the new supplier. When another supplier is attached, the members
+   * already signed up get its orders, after the edit has committed.
    */
   async updateSlot(slotId: string, input: SlotInput): Promise<Slot> {
-    return this.em.transactional(async (tem) => {
+    const { slot: updated, isSupplierAttached } = await this.em.transactional(async (tem) => {
       const slot = await this.lockSlot(tem, slotId)
       this.assertNotEnded(slot)
       if (slot.cancelledAt) {
@@ -119,14 +164,19 @@ export class ParticipationService {
           { signedUpCount },
         )
       }
+      const nextSupplier = await this.resolveNextSupplier(tem, slot, input.supplierId ?? null)
+      const isSupplierAttached = nextSupplier !== undefined && nextSupplier !== slot.supplier
       slot.roleLabel = input.roleLabel
       slot.startsAt = input.startsAt
       slot.endsAt = input.endsAt
       slot.places = input.places
+      slot.supplier = nextSupplier
       await tem.flush()
-      await tem.populate(slot, ['signups'])
-      return slot
+      await tem.populate(slot, ['signups', 'supplier'])
+      return { slot, isSupplierAttached }
     })
+    if (isSupplierAttached) await this.slotMails.notifySupplierAttached(slotId)
+    return updated
   }
 
   /**
@@ -142,7 +192,7 @@ export class ParticipationService {
         slot.cancelledAt = this.clock()
         await tem.flush()
       }
-      await tem.populate(slot, ['signups'])
+      await tem.populate(slot, ['signups', 'supplier'])
       return slot
     })
   }
@@ -186,11 +236,13 @@ export class ParticipationService {
    *
    * A member already on the slot is told so even when it is full, because that is the useful answer. The overlap
    * check comes last. The unique pair of the table backs the one-sign-up rule if two calls race
-   * anyway. Returns the slot with its sign-ups.
+   * anyway. Returns the slot with its sign-ups. Once the sign-up has committed, the member gets
+   * the orders of the slot that were already sent.
    */
   async signUp(input: { slotId: string; memberId: string; actor: Actor }): Promise<Slot> {
+    let slot: Slot
     try {
-      return await this.em.transactional(async (tem) => {
+      slot = await this.em.transactional(async (tem) => {
         const member = await tem.findOne(
           Member,
           { id: input.memberId },
@@ -228,6 +280,8 @@ export class ParticipationService {
       }
       throw error
     }
+    await this.slotMails.notifySignUp({ slotId: input.slotId, memberId: input.memberId })
+    return slot
   }
 
   /**
@@ -314,6 +368,38 @@ export class ParticipationService {
       too_late_to_leave: 'You can only leave a slot that starts in 7 days or more',
     }
     return refusal(code, messages[code])
+  }
+
+  /**
+   * The supplier the slot holds after an edit. Unchanged, it is returned as it is, with no check.
+   * A change is refused while the supplier is locked, then when the new one cannot be attached.
+   */
+  private async resolveNextSupplier(
+    em: EntityManager,
+    slot: Slot,
+    nextSupplierId: string | null,
+  ): Promise<Supplier | undefined> {
+    if ((slot.supplier?.id ?? null) === nextSupplierId) return slot.supplier
+    if (await this.isSupplierLocked(em, slot.id)) {
+      throw refusal(
+        'supplier_locked' satisfies SlotEditRefusal,
+        'The order of this supplier already went to the members of this slot',
+      )
+    }
+    return nextSupplierId ? this.findAttachableSupplier(em, nextSupplierId) : undefined
+  }
+
+  /** A supplier an admin may attach: it exists (404) and is not archived (409). */
+  private async findAttachableSupplier(em: EntityManager, supplierId: string): Promise<Supplier> {
+    const supplier = await em.findOne(Supplier, { id: supplierId })
+    if (!supplier) throw new NotFoundException('Supplier not found')
+    if (supplier.archivedAt) {
+      throw refusal(
+        'supplier_archived' satisfies SlotEditRefusal,
+        'An archived supplier cannot be attached to a slot',
+      )
+    }
+    return supplier
   }
 
   private async lockSlot(em: EntityManager, slotId: string): Promise<Slot> {

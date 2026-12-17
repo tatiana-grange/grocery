@@ -19,6 +19,7 @@ import {
   SupplierOrderMailService,
 } from './supplier-order-mail.service'
 import { SupplierOrderNoticeService } from './supplier-order-notice.service'
+import { SlotOrderMailService } from '../participation/slot-order-mail.service'
 
 export interface ScheduleRunOutcome {
   supplierId: string
@@ -38,6 +39,8 @@ interface AfterCommit {
   summary?: { distributionDay: string; lineCount: number; orderCount: number }
   failures: { orderId: string; reason: SendFailureReason }[]
   missedDay?: string
+  /** Orders marked sent in this pass: the members who collect them are mailed after the commit. */
+  sentOrderIds: string[]
 }
 
 /**
@@ -55,6 +58,7 @@ export class SupplierOrderScheduleService {
     private readonly purchasing: PurchasingService,
     private readonly orderMail: SupplierOrderMailService,
     private readonly notices: SupplierOrderNoticeService,
+    private readonly slotMails: SlotOrderMailService,
   ) {}
 
   /**
@@ -90,7 +94,7 @@ export class SupplierOrderScheduleService {
   }
 
   private async runSupplier(supplierId: string, now: Date): Promise<ScheduleRunOutcome> {
-    const after: AfterCommit = { failures: [] }
+    const after: AfterCommit = { failures: [], sentOrderIds: [] }
     let supplierName = ''
 
     const outcome = await this.em.transactional(async (em): Promise<ScheduleRunOutcome> => {
@@ -139,7 +143,7 @@ export class SupplierOrderScheduleService {
           outcome ?? { supplierId, result: 'already_sent', distributionDay: due.distributionDay }
         )
       }
-      return this.sendDue({ em, supplier, due, after })
+      return this.sendDue({ em, supplier, due, after, now })
     })
 
     await this.notifyAfterCommit(supplierName, after)
@@ -171,11 +175,13 @@ export class SupplierOrderScheduleService {
     supplier,
     due,
     after,
+    now,
   }: {
     em: EntityManager
     supplier: Supplier
     due: ScheduledDistribution
     after: AfterCommit
+    now: Date
   }): Promise<ScheduleRunOutcome> {
     const { orderable } = await this.purchasing.collectPendingLines(em, supplier)
     if (orderable.length > 0) {
@@ -206,8 +212,13 @@ export class SupplierOrderScheduleService {
           after.failures.push({ orderId: draft.id, reason: 'no_address' })
           continue
         }
-        this.purchasing.markSent(draft, 'automatic', result.sentTo)
+        this.purchasing.markSent(draft, {
+          mode: 'automatic',
+          sentTo: result.sentTo,
+          sentAt: now,
+        })
         await em.flush()
+        after.sentOrderIds.push(draft.id)
         sentOrders += 1
         sentLines += draft.lines.length
       } catch (error) {
@@ -233,8 +244,14 @@ export class SupplierOrderScheduleService {
     }
   }
 
-  /** The summary, then each alert. Each notice catches its own errors and never rejects. */
+  /**
+   * The members' mails, then the summary, then each alert. Each of them catches its own errors
+   * and never rejects.
+   */
   private async notifyAfterCommit(supplierName: string, after: AfterCommit): Promise<void> {
+    for (const orderId of after.sentOrderIds) {
+      await this.slotMails.notifyOrderSent(orderId)
+    }
     if (after.summary) {
       await this.notices.notifyAutoSent({ supplierName, ...after.summary })
     }

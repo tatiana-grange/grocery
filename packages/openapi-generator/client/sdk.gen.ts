@@ -391,6 +391,51 @@ export const adminPurchasingControllerRecordReception = <ThrowOnError extends bo
     }
 });
 
+export const adminSlotsControllerList = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerListData, ThrowOnError>) => (options.client ?? client).get<AdminSlotsControllerListResponses, unknown, ThrowOnError>({ url: '/api/admin/slots', ...options });
+
+export const adminSlotsControllerCreate = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerCreateData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerCreateResponses, unknown, ThrowOnError>({
+    url: '/api/admin/slots',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const adminSlotsControllerRemove = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerRemoveData, ThrowOnError>) => (options.client ?? client).delete<AdminSlotsControllerRemoveResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}', ...options });
+
+export const adminSlotsControllerDetail = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerDetailData, ThrowOnError>) => (options.client ?? client).get<AdminSlotsControllerDetailResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}', ...options });
+
+export const adminSlotsControllerUpdate = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerUpdateData, ThrowOnError>) => (options.client ?? client).put<AdminSlotsControllerUpdateResponses, unknown, ThrowOnError>({
+    url: '/api/admin/slots/{slotId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const adminSlotsControllerCancel = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerCancelData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerCancelResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}/cancel', ...options });
+
+export const adminSlotsControllerSignUpMember = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerSignUpMemberData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerSignUpMemberResponses, unknown, ThrowOnError>({
+    url: '/api/admin/slots/{slotId}/signups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const adminSlotsControllerRemoveMember = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerRemoveMemberData, ThrowOnError>) => (options.client ?? client).delete<AdminSlotsControllerRemoveMemberResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}/signups/{memberId}', ...options });
+
+export const memberSlotsControllerListComing = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerListComingData, ThrowOnError>) => (options.client ?? client).get<MemberSlotsControllerListComingResponses, unknown, ThrowOnError>({ url: '/api/me/slots', ...options });
+
+export const memberSlotsControllerLeave = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerLeaveData, ThrowOnError>) => (options.client ?? client).delete<MemberSlotsControllerLeaveResponses, unknown, ThrowOnError>({ url: '/api/me/slots/{slotId}/signup', ...options });
+
+export const memberSlotsControllerSignUp = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerSignUpData, ThrowOnError>) => (options.client ?? client).post<MemberSlotsControllerSignUpResponses, unknown, ThrowOnError>({ url: '/api/me/slots/{slotId}/signup', ...options });
+
+export const memberSlotsControllerListMine = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerListMineData, ThrowOnError>) => (options.client ?? client).get<MemberSlotsControllerListMineResponses, unknown, ThrowOnError>({ url: '/api/me/signups', ...options });
+
 export const memberTopupControllerGetOptions = <ThrowOnError extends boolean = false>(options?: Options<MemberTopupControllerGetOptionsData, ThrowOnError>) => (options?.client ?? client).get<MemberTopupControllerGetOptionsResponses, unknown, ThrowOnError>({ url: '/api/me/topups/options', ...options });
 
 export const memberTopupControllerStart = <ThrowOnError extends boolean = false>(options: Options<MemberTopupControllerStartData, ThrowOnError>) => (options.client ?? client).post<MemberTopupControllerStartResponses, unknown, ThrowOnError>({
@@ -444,51 +489,6 @@ export const distributionControllerReverseHandover = <ThrowOnError extends boole
         ...options.headers
     }
 });
-
-export const adminSlotsControllerList = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerListData, ThrowOnError>) => (options.client ?? client).get<AdminSlotsControllerListResponses, unknown, ThrowOnError>({ url: '/api/admin/slots', ...options });
-
-export const adminSlotsControllerCreate = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerCreateData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerCreateResponses, unknown, ThrowOnError>({
-    url: '/api/admin/slots',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const adminSlotsControllerRemove = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerRemoveData, ThrowOnError>) => (options.client ?? client).delete<AdminSlotsControllerRemoveResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}', ...options });
-
-export const adminSlotsControllerDetail = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerDetailData, ThrowOnError>) => (options.client ?? client).get<AdminSlotsControllerDetailResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}', ...options });
-
-export const adminSlotsControllerUpdate = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerUpdateData, ThrowOnError>) => (options.client ?? client).put<AdminSlotsControllerUpdateResponses, unknown, ThrowOnError>({
-    url: '/api/admin/slots/{slotId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const adminSlotsControllerCancel = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerCancelData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerCancelResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}/cancel', ...options });
-
-export const adminSlotsControllerSignUpMember = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerSignUpMemberData, ThrowOnError>) => (options.client ?? client).post<AdminSlotsControllerSignUpMemberResponses, unknown, ThrowOnError>({
-    url: '/api/admin/slots/{slotId}/signups',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const adminSlotsControllerRemoveMember = <ThrowOnError extends boolean = false>(options: Options<AdminSlotsControllerRemoveMemberData, ThrowOnError>) => (options.client ?? client).delete<AdminSlotsControllerRemoveMemberResponses, unknown, ThrowOnError>({ url: '/api/admin/slots/{slotId}/signups/{memberId}', ...options });
-
-export const memberSlotsControllerListComing = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerListComingData, ThrowOnError>) => (options.client ?? client).get<MemberSlotsControllerListComingResponses, unknown, ThrowOnError>({ url: '/api/me/slots', ...options });
-
-export const memberSlotsControllerLeave = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerLeaveData, ThrowOnError>) => (options.client ?? client).delete<MemberSlotsControllerLeaveResponses, unknown, ThrowOnError>({ url: '/api/me/slots/{slotId}/signup', ...options });
-
-export const memberSlotsControllerSignUp = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerSignUpData, ThrowOnError>) => (options.client ?? client).post<MemberSlotsControllerSignUpResponses, unknown, ThrowOnError>({ url: '/api/me/slots/{slotId}/signup', ...options });
-
-export const memberSlotsControllerListMine = <ThrowOnError extends boolean = false>(options: Options<MemberSlotsControllerListMineData, ThrowOnError>) => (options.client ?? client).get<MemberSlotsControllerListMineResponses, unknown, ThrowOnError>({ url: '/api/me/signups', ...options });
 
 export const adminExpensesControllerList = <ThrowOnError extends boolean = false>(options: Options<AdminExpensesControllerListData, ThrowOnError>) => (options.client ?? client).get<AdminExpensesControllerListResponses, unknown, ThrowOnError>({ url: '/api/admin/expenses', ...options });
 

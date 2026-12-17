@@ -1,7 +1,6 @@
 import { EntityManager } from '@mikro-orm/core'
 import { Injectable, Logger } from '@nestjs/common'
-import { config } from '../../config/env.config'
-import { describeError } from '../../common/error.util'
+import { buildSupplierOrderUrl } from '../../common/web-app-url.util'
 import { formatParisDayInFrench } from '../../common/paris-time.util'
 import type { RenderedEmail } from '../email/email-render'
 import {
@@ -10,7 +9,7 @@ import {
   renderSupplierOrderSendFailedEmail,
 } from '../email/email-templates'
 import { EmailService } from '../email/email.service'
-import { findAdminAddresses } from '../members/admin-addresses'
+import { mailAdmins } from '../members/admin-mail'
 import type { SupplierOrderSentMode } from './contracts/supplier-order.contract'
 import { SupplierOrder } from './entities/supplier-order.entity'
 import type { SendFailureReason } from './supplier-order-mail.service'
@@ -76,7 +75,7 @@ export class SupplierOrderNoticeService {
           orderDay: order ? formatParisDayInFrench(order.createdAt) : undefined,
           mode: input.mode,
           reason: input.reason,
-          orderUrl: this.orderPath(input.orderId),
+          orderUrl: buildSupplierOrderUrl(input.orderId),
         })
       },
     )
@@ -96,35 +95,7 @@ export class SupplierOrderNoticeService {
   }
 
   /** Builds the notice, then sends one mail to each admin. Never rejects. */
-  private async run(label: string, build: () => Promise<RenderedEmail>): Promise<void> {
-    try {
-      const notice = await build()
-      const addresses = await findAdminAddresses(this.em, (user) =>
-        this.logger.log(`${label}: admin ${user.id} has no e-mail address, skipped`),
-      )
-      const results = await Promise.allSettled(
-        addresses.map((to) =>
-          this.email.sendEmail({
-            to,
-            subject: notice.subject,
-            content: notice.text,
-            html: notice.html,
-          }),
-        ),
-      )
-      for (const result of results) {
-        if (result.status === 'rejected') {
-          this.logger.error(`${label}: an admin mail failed to send`)
-        }
-      }
-    } catch (error) {
-      this.logger.error(`${label} failed: ${describeError(error)}`)
-    }
-  }
-
-  /** The back-office address of an order, absolute when the web app address is known. */
-  private orderPath(orderId: string): string {
-    const base = config.clients.webApp.url.replace(/\/+$/, '')
-    return `${base}/admin/purchasing/supplier-orders/${orderId}`
+  private run(label: string, build: () => Promise<RenderedEmail>): Promise<void> {
+    return mailAdmins({ em: this.em, email: this.email, logger: this.logger, label, build })
   }
 }
