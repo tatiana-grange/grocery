@@ -239,7 +239,8 @@ Architect, 2026-12-17. These complete the human's decisions and are approved wit
 
 Mason, 2026-12-17. Read from this session, the two Typists' and the two reviewers' reports, and the
 work document. The skill `writing-great-skills` that `retro` names is not available to an agent here.
-Nothing below is applied; each waits for the human.
+The human accepted the four proposals on 2026-12-17. They are in the project section of
+`AGENTS.md`, outside the chisel block.
 
 1. **Tool safety: `playwright install` deletes other projects' browsers** (severity: high; target: the
    chisel section of `AGENTS.md`). The first Typist ran it to get a missing browser. Playwright then
